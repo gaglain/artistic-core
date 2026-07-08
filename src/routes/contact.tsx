@@ -10,6 +10,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { z } from "zod";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
 
 const schema = z.object({
   full_name: z.string().trim().min(1).max(120),
@@ -20,12 +21,24 @@ const schema = z.object({
 });
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({
-    meta: [
-      { title: "Contact — Studio OS" },
-      { name: "description", content: "Parlez-moi de votre projet. Réponse sous 48 heures ouvrées." },
-      { property: "og:title", content: "Contact — Studio OS" },
-    ],
+  loader: async ({ context }) => {
+    const [page, global, brand] = await Promise.all([
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("contact")).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+    ]);
+    return { seo: { page, global, brand } };
+  },
+  head: ({ loaderData }) => ({
+    meta: buildSeoMeta({
+      page: loaderData?.seo?.page ?? {},
+      global: loaderData?.seo?.global,
+      brand: loaderData?.seo?.brand,
+      fallback: {
+        title: "Contact — Studio OS",
+        description: "Parlez-moi de votre projet. Réponse sous 48 heures ouvrées.",
+      },
+    }),
   }),
   component: ContactPage,
 });
