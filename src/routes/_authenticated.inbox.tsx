@@ -1,0 +1,160 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Plus, Mail, Archive, MailOpen } from "lucide-react";
+import { Suspense, useState } from "react";
+import { toast } from "sonner";
+
+const inboxQuery = queryOptions({
+  queryKey: ["inbound-emails"],
+  queryFn: async () => {
+    const { data } = await (supabase as any)
+      .from("inbound_emails")
+      .select("*, client:clients(name)")
+      .eq("is_archived", false)
+      .order("received_at", { ascending: false });
+    return data ?? [];
+  },
+});
+
+export const Route = createFileRoute("/_authenticated/inbox")({
+  head: () => ({ meta: [{ title: "Boîte de réception — Studio OS" }] }),
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(inboxQuery);
+  },
+  component: InboxPage,
+});
+
+function InboxPage() {
+  return (
+    <div className="p-8 max-w-6xl">
+      <div className="flex items-start justify-between mb-8">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-accent mb-1">Communication</p>
+          <h1 className="font-serif text-4xl">Boîte de réception</h1>
+        </div>
+      </div>
+      <Suspense fallback={null}><InboxList /></Suspense>
+    </div>
+  );
+}
+
+function InboxList() {
+  const { data } = useSuspenseQuery(inboxQuery);
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<any>(null);
+
+  async function create(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const { error } = await (supabase as any).from("inbound_emails").insert({
+      from_email: String(f.get("from_email") || ""),
+      from_name: String(f.get("from_name") || "") || null,
+      subject: String(f.get("subject") || "") || null,
+      body_text: String(f.get("body_text") || "") || null,
+    });
+    if (error) return toast.error(error.message);
+    toast.success("Email enregistré.");
+    setOpen(false);
+    qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+  }
+
+  async function openMail(m: any) {
+    setSelected(m);
+    if (!m.is_read) {
+      await (supabase as any).from("inbound_emails").update({ is_read: true }).eq("id", m.id);
+      qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+    }
+  }
+  async function archive(id: string) {
+    await (supabase as any).from("inbound_emails").update({ is_archived: true }).eq("id", id);
+    setSelected(null);
+    qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground">
+              <Plus className="h-4 w-4 mr-1" /> Enregistrer un email
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle className="font-serif text-2xl">Enregistrer un email reçu</DialogTitle></DialogHeader>
+            <form onSubmit={create} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label>Nom</Label><Input name="from_name" /></div>
+                <div><Label>Email</Label><Input name="from_email" type="email" required /></div>
+              </div>
+              <div><Label>Sujet</Label><Input name="subject" /></div>
+              <div><Label>Message</Label><Textarea name="body_text" rows={6} /></div>
+              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {data.length === 0 ? (
+        <div className="p-12 text-center border border-dashed rounded-lg">
+          <Mail className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
+          <h3 className="font-serif text-2xl mb-2">Boîte vide</h3>
+          <p className="text-muted-foreground text-sm">
+            Enregistrez manuellement un email, ou connectez un webhook Resend/IMAP vers <code>inbound_emails</code> pour recevoir automatiquement.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-2">
+          {data.map((m: any) => (
+            <Card key={m.id} className={`cursor-pointer transition-colors ${!m.is_read ? "border-accent/50" : ""}`} onClick={() => openMail(m)}>
+              <CardContent className="p-4 flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    {!m.is_read ? <Mail className="h-4 w-4 text-accent" /> : <MailOpen className="h-4 w-4 text-muted-foreground" />}
+                    <span className={`text-sm ${!m.is_read ? "font-semibold" : ""}`}>{m.from_name || m.from_email}</span>
+                    {m.client && <Badge variant="secondary" className="text-xs">{m.client.name}</Badge>}
+                  </div>
+                  <div className="text-sm truncate">{m.subject || "(sans sujet)"}</div>
+                  <div className="text-xs text-muted-foreground truncate">{m.body_text?.slice(0, 100)}</div>
+                </div>
+                <div className="text-xs text-muted-foreground shrink-0">{new Date(m.received_at).toLocaleDateString("fr-FR")}</div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+        <DialogContent className="max-w-2xl">
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-serif text-2xl">{selected.subject || "(sans sujet)"}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-3">
+                <div className="text-sm text-muted-foreground">
+                  De <span className="text-foreground">{selected.from_name || selected.from_email}</span> · {new Date(selected.received_at).toLocaleString("fr-FR")}
+                </div>
+                <div className="whitespace-pre-wrap text-sm border-t border-border/60 pt-4">{selected.body_text || "(aucun contenu texte)"}</div>
+                <div className="flex justify-end pt-2">
+                  <Button variant="outline" size="sm" onClick={() => archive(selected.id)}>
+                    <Archive className="h-4 w-4 mr-1" /> Archiver
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
