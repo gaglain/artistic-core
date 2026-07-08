@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { Plus, Trash2, ChevronUp, ChevronDown, Pencil, Eye, EyeOff, Upload, ExternalLink, Save } from "lucide-react";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BLOCK_LIBRARY, type Section, imageUrl } from "@/lib/site-blocks";
 import { computeSeoScore, type SeoData, type BrandData } from "@/lib/seo-content";
@@ -103,10 +103,9 @@ function BrandSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  useState(() => {
-    loadBlock("global", "brand").then((d) => { setData(d); setLoading(false); });
-    return undefined;
-  });
+  useEffect(() => {
+    loadBlock("global", "brand").then((d) => { setData(d ?? {}); setLoading(false); });
+  }, []);
 
   if (loading || !data) return <div className="text-sm text-muted-foreground">Chargement…</div>;
   const set = (k: keyof BrandData) => (v: any) => setData({ ...data, [k]: v });
@@ -159,7 +158,7 @@ function NavSettings() {
   const [items, setItems] = useState<NavItem[] | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useState(() => {
+  useEffect(() => {
     loadBlock("global", "nav").then((d) => {
       let parsed: NavItem[] = DEFAULT_NAV;
       if (d?.items_json) {
@@ -170,8 +169,7 @@ function NavSettings() {
       }
       setItems(parsed);
     });
-    return undefined;
-  });
+  }, []);
 
   if (!items) return <div className="text-sm text-muted-foreground">Chargement…</div>;
 
@@ -262,10 +260,9 @@ function SeoEditor({ page }: { page: string }) {
   const [data, setData] = useState<SeoData | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useState(() => {
+  useEffect(() => {
     loadBlock(page, "seo").then((d) => setData((d as SeoData) ?? {}));
-    return undefined;
-  });
+  }, [page]);
 
   if (!data) return <div className="text-sm text-muted-foreground">Chargement…</div>;
   const set = (k: keyof SeoData) => (v: any) => setData({ ...data, [k]: v });
