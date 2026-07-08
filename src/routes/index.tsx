@@ -9,8 +9,28 @@ import { Button } from "@/components/ui/button";
 import { useSiteContent, pick } from "@/lib/use-site-content";
 import { SiteBlocks } from "@/components/site-block-renderer";
 import type { Section } from "@/lib/site-blocks";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/")({
+  loader: async ({ context }) => {
+    const [page, global, brand] = await Promise.all([
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("home")).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+    ]);
+    return { seo: { page, global, brand } };
+  },
+  head: ({ loaderData }) => ({
+    meta: buildSeoMeta({
+      page: loaderData?.seo?.page ?? {},
+      global: loaderData?.seo?.global,
+      brand: loaderData?.seo?.brand,
+      fallback: {
+        title: "Studio OS — Direction créative, CRM & production",
+        description: "L'espace de travail complet pour freelances créatifs.",
+      },
+    }),
+  }),
   component: Index,
 });
 

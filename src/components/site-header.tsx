@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useSiteContent, pick } from "@/lib/use-site-content";
+import { imageUrl } from "@/lib/site-blocks";
 
 const defaultNav = [
   { to: "/", label: "Accueil" },
@@ -15,6 +16,7 @@ export function SiteHeader() {
   const brandName = pick(content, "global.brand", "name", "Studio OS");
   const initial = pick(content, "global.brand", "initial", "S");
   const logoUrl = pick(content, "global.brand", "logo_url", "");
+  const resolvedLogo = logoUrl ? (logoUrl.startsWith("http") || logoUrl.startsWith("/") ? logoUrl : imageUrl(logoUrl)) : "";
   let nav: readonly { to: string; label: string }[] = defaultNav;
   const rawNav = content?.["global.nav"]?.items_json;
   if (rawNav) {
@@ -27,8 +29,8 @@ export function SiteHeader() {
     <header className="border-b border-border/60 bg-background/80 backdrop-blur sticky top-0 z-40">
       <div className="container-studio flex items-center justify-between h-16">
         <Link to="/" className="flex items-center gap-2 group">
-          {logoUrl ? (
-            <img src={logoUrl} alt={brandName} className="h-8 w-8 rounded-full object-cover" />
+          {resolvedLogo ? (
+            <img src={resolvedLogo} alt={brandName} className="h-8 w-8 rounded-full object-cover" />
           ) : (
             <span className="w-8 h-8 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-serif text-lg">{initial}</span>
           )}

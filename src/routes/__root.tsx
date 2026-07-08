@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { globalBrandQueryOptions, globalSeoQueryOptions, faviconUrl, brandImageUrl } from "@/lib/seo-content";
 
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/inter/400.css";
@@ -81,22 +82,29 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  loader: async ({ context }) => {
+    const [brand, seo] = await Promise.all([
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
+    ]);
+    return { brand, seo };
+  },
+  head: ({ loaderData }) => {
+    const brand = (loaderData?.brand ?? {}) as import("@/lib/seo-content").BrandData;
+    const seo = (loaderData?.seo ?? {}) as import("@/lib/seo-content").SeoData;
+    const siteName = brand.name || "Studio OS";
+    const defaultTitle = seo.title || `${siteName} — Direction créative, CRM & production`;
+    const defaultDescription =
+      seo.description ||
+      "L'espace de travail complet pour freelances créatifs : CRM, projets, portail client, calendrier éditorial, facturation et portfolio public.";
+    const ogImage = brandImageUrl(seo.og_image);
+    return {
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Studio OS — Direction créative, CRM & production" },
-      {
-        name: "description",
-        content:
-          "L'espace de travail complet pour freelances créatifs : CRM, projets, portail client, calendrier éditorial, facturation et portfolio public.",
-      },
-      { property: "og:title", content: "Studio OS" },
-      {
-        property: "og:description",
-        content:
-          "CRM, gestion de projet, portail client et facturation — pour graphistes, directeurs marketing, community managers et bookers.",
-      },
+      { title: defaultTitle },
+      { name: "description", content: defaultDescription },
+      { property: "og:site_name", content: siteName },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -105,9 +113,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: faviconUrl(brand) },
     ],
-  }),
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

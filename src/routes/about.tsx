@@ -1,15 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/about")({
-  head: () => ({
-    meta: [
-      { title: "À propos — Studio OS" },
-      { name: "description", content: "Un studio indépendant qui croise direction artistique, marketing, community management et booking." },
-      { property: "og:title", content: "À propos — Studio OS" },
-      { property: "og:description", content: "L'histoire et l'approche du studio." },
-    ],
+  loader: async ({ context }) => {
+    const [page, global, brand] = await Promise.all([
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("about")).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+    ]);
+    return { seo: { page, global, brand } };
+  },
+  head: ({ loaderData }) => ({
+    meta: buildSeoMeta({
+      page: loaderData?.seo?.page ?? {},
+      global: loaderData?.seo?.global,
+      brand: loaderData?.seo?.brand,
+      fallback: {
+        title: "À propos — Studio OS",
+        description: "Un studio indépendant qui croise direction artistique, marketing, community management et booking.",
+      },
+    }),
   }),
   component: AboutPage,
 });

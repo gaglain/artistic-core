@@ -9,10 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Progress } from "@/components/ui/progress";
 import { Plus, Trash2, ChevronUp, ChevronDown, Pencil, Eye, EyeOff, Upload, ExternalLink, Save } from "lucide-react";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BLOCK_LIBRARY, type Section, imageUrl } from "@/lib/site-blocks";
+import { computeSeoScore, type SeoData, type BrandData } from "@/lib/seo-content";
 
 const sectionsQuery = queryOptions({
   queryKey: ["page-sections", "home"],
@@ -40,16 +43,325 @@ function SitePage() {
       <div className="mb-8 flex items-start justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-widest text-accent mb-1">Front office</p>
-          <h1 className="font-serif text-4xl">Site vitrine — Constructeur</h1>
+          <h1 className="font-serif text-4xl">Site vitrine</h1>
           <p className="text-muted-foreground mt-2 text-sm max-w-2xl">
-            Ajoutez, réordonnez et éditez les sections de votre page d'accueil : hero, textes, images, grilles, appels à l'action. Les modifications sont visibles immédiatement sur le site public.
+            Réglages généraux, menu, SEO et constructeur de sections pour votre site public.
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
           <a href="/" target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4 mr-1" /> Voir le site</a>
         </Button>
       </div>
-      <Suspense fallback={null}><Builder /></Suspense>
+      <Tabs defaultValue="general" className="w-full">
+        <TabsList>
+          <TabsTrigger value="general">Réglages</TabsTrigger>
+          <TabsTrigger value="nav">Menu</TabsTrigger>
+          <TabsTrigger value="seo">SEO</TabsTrigger>
+          <TabsTrigger value="sections">Sections</TabsTrigger>
+        </TabsList>
+        <TabsContent value="general" className="mt-6">
+          <BrandSettings />
+        </TabsContent>
+        <TabsContent value="nav" className="mt-6">
+          <NavSettings />
+        </TabsContent>
+        <TabsContent value="seo" className="mt-6">
+          <SeoSettings />
+        </TabsContent>
+        <TabsContent value="sections" className="mt-6">
+          <Suspense fallback={null}><Builder /></Suspense>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// -- Content blocks helpers ----------------------------------------------
+
+async function loadBlock(page: string, key: string): Promise<any> {
+  const { data } = await (supabase as any)
+    .from("content_blocks")
+    .select("data")
+    .eq("page", page)
+    .eq("block_key", key)
+    .maybeSingle();
+  return (data?.data as any) ?? {};
+}
+
+async function saveBlock(page: string, key: string, data: any) {
+  const { error } = await (supabase as any)
+    .from("content_blocks")
+    .upsert({ page, block_key: key, data, updated_at: new Date().toISOString() }, { onConflict: "page,block_key" });
+  if (error) throw error;
+}
+
+// -- Réglages / Brand ----------------------------------------------------
+
+function BrandSettings() {
+  const qc = useQueryClient();
+  const [data, setData] = useState<BrandData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    loadBlock("global", "brand").then((d) => { setData(d ?? {}); setLoading(false); });
+  }, []);
+
+  if (loading || !data) return <div className="text-sm text-muted-foreground">Chargement…</div>;
+  const set = (k: keyof BrandData) => (v: any) => setData({ ...data, [k]: v });
+
+  async function save() {
+    setSaving(true);
+    try {
+      await saveBlock("global", "brand", data);
+      await qc.invalidateQueries({ queryKey: ["site-content"] });
+      await qc.invalidateQueries({ queryKey: ["seo", "global.brand"] });
+      toast.success("Enregistré.");
+    } catch (e: any) { toast.error(e.message ?? "Erreur"); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <Card>
+      <CardContent className="p-6 space-y-4">
+        <h2 className="font-serif text-2xl">Identité de marque</h2>
+        <div className="grid md:grid-cols-2 gap-4">
+          <FieldText label="Nom du site / studio" value={data.name} onChange={set("name")} />
+          <FieldText label="Initiale (si pas de logo)" value={data.initial} onChange={set("initial")} />
+        </div>
+        <ImageUploader label="Logo" path={data.logo_url} onChange={set("logo_url")} />
+        <ImageUploader label="Favicon (carré, PNG 32×32 ou 64×64 recommandé)" path={data.favicon_url} onChange={set("favicon_url")} />
+        <div className="flex justify-end">
+          <Button onClick={save} disabled={saving} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+            <Save className="h-4 w-4 mr-1" /> Enregistrer
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// -- Menu / Navigation ---------------------------------------------------
+
+type NavItem = { label: string; to: string };
+
+const DEFAULT_NAV: NavItem[] = [
+  { label: "Accueil", to: "/" },
+  { label: "À propos", to: "/about" },
+  { label: "Services", to: "/services" },
+  { label: "Portfolio", to: "/portfolio" },
+  { label: "Contact", to: "/contact" },
+];
+
+function NavSettings() {
+  const qc = useQueryClient();
+  const [items, setItems] = useState<NavItem[] | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    loadBlock("global", "nav").then((d) => {
+      let parsed: NavItem[] = DEFAULT_NAV;
+      if (d?.items_json) {
+        try {
+          const arr = JSON.parse(String(d.items_json));
+          if (Array.isArray(arr) && arr.length) parsed = arr;
+        } catch {}
+      }
+      setItems(parsed);
+    });
+  }, []);
+
+  if (!items) return <div className="text-sm text-muted-foreground">Chargement…</div>;
+
+  function update(i: number, patch: Partial<NavItem>) { setItems((items ?? []).map((it, k) => k === i ? { ...it, ...patch } : it)); }
+  function remove(i: number) { setItems((items ?? []).filter((_, k) => k !== i)); }
+  function move(i: number, dir: -1 | 1) {
+    const next = [...(items ?? [])];
+    const j = i + dir;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]];
+    setItems(next);
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await saveBlock("global", "nav", { items_json: JSON.stringify(items) });
+      await qc.invalidateQueries({ queryKey: ["site-content"] });
+      toast.success("Menu enregistré.");
+    } catch (e: any) { toast.error(e.message ?? "Erreur"); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <Card>
+      <CardContent className="p-6 space-y-4">
+        <h2 className="font-serif text-2xl">Menu principal</h2>
+        <div className="space-y-2">
+          {items.map((it, i) => (
+            <div key={i} className="flex items-center gap-2 p-3 border border-border/60 rounded-md">
+              <div className="flex flex-col gap-1">
+                <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === 0} onClick={() => move(i, -1)}><ChevronUp className="h-3.5 w-3.5" /></Button>
+                <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === items.length - 1} onClick={() => move(i, 1)}><ChevronDown className="h-3.5 w-3.5" /></Button>
+              </div>
+              <Input value={it.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="Label" className="flex-1" />
+              <Input value={it.to} onChange={(e) => update(i, { to: e.target.value })} placeholder="/chemin" className="flex-1" />
+              <Button size="sm" variant="ghost" onClick={() => remove(i)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-between">
+          <Button variant="outline" size="sm" onClick={() => setItems([...(items ?? []), { label: "Nouveau", to: "/" }])}>
+            <Plus className="h-3.5 w-3.5 mr-1" /> Ajouter un lien
+          </Button>
+          <Button onClick={save} disabled={saving} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+            <Save className="h-4 w-4 mr-1" /> Enregistrer
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// -- SEO (Yoast-style) ---------------------------------------------------
+
+const SEO_PAGES: Array<{ page: string; label: string }> = [
+  { page: "global", label: "Global (par défaut)" },
+  { page: "home", label: "Accueil" },
+  { page: "about", label: "À propos" },
+  { page: "services", label: "Services" },
+  { page: "portfolio", label: "Portfolio" },
+  { page: "contact", label: "Contact" },
+  { page: "legal", label: "Mentions légales" },
+];
+
+function SeoSettings() {
+  const [active, setActive] = useState<string>("global");
+  return (
+    <div className="grid md:grid-cols-[220px_1fr] gap-6">
+      <div className="space-y-1">
+        {SEO_PAGES.map((p) => (
+          <button
+            key={p.page}
+            onClick={() => setActive(p.page)}
+            className={`w-full text-left text-sm px-3 py-2 rounded-md ${active === p.page ? "bg-accent/10 text-accent" : "hover:bg-secondary/60"}`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <SeoEditor key={active} page={active} />
+    </div>
+  );
+}
+
+function SeoEditor({ page }: { page: string }) {
+  const qc = useQueryClient();
+  const [data, setData] = useState<SeoData | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    loadBlock(page, "seo").then((d) => setData((d as SeoData) ?? {}));
+  }, [page]);
+
+  if (!data) return <div className="text-sm text-muted-foreground">Chargement…</div>;
+  const set = (k: keyof SeoData) => (v: any) => setData({ ...data, [k]: v });
+  const { score, checks } = computeSeoScore(data);
+  const scoreColor = score >= 80 ? "text-emerald-600" : score >= 50 ? "text-amber-600" : "text-red-600";
+
+  async function save() {
+    setSaving(true);
+    try {
+      await saveBlock(page, "seo", data);
+      await qc.invalidateQueries({ queryKey: ["seo", page] });
+      if (page === "global") await qc.invalidateQueries({ queryKey: ["seo", "global.seo"] });
+      toast.success("SEO enregistré.");
+    } catch (e: any) { toast.error(e.message ?? "Erreur"); }
+    finally { setSaving(false); }
+  }
+
+  const titleLen = (data.title ?? "").length;
+  const descLen = (data.description ?? "").length;
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardContent className="p-6 space-y-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-2xl">SEO — {SEO_PAGES.find((p) => p.page === page)?.label}</h2>
+            <div className={`font-mono text-sm ${scoreColor}`}>Score : {score}/100</div>
+          </div>
+          <Progress value={score} className="h-2" />
+
+          <FieldText label="Mot-clé principal" value={data.focus_keyword} onChange={set("focus_keyword")} />
+
+          <div>
+            <div className="flex justify-between items-baseline">
+              <Label>Titre SEO</Label>
+              <span className={`text-xs ${titleLen >= 30 && titleLen <= 60 ? "text-emerald-600" : "text-muted-foreground"}`}>{titleLen}/60</span>
+            </div>
+            <Input value={data.title ?? ""} onChange={(e) => set("title")(e.target.value)} placeholder="Titre affiché dans Google" />
+          </div>
+
+          <div>
+            <div className="flex justify-between items-baseline">
+              <Label>Meta description</Label>
+              <span className={`text-xs ${descLen >= 50 && descLen <= 160 ? "text-emerald-600" : "text-muted-foreground"}`}>{descLen}/160</span>
+            </div>
+            <Textarea rows={3} value={data.description ?? ""} onChange={(e) => set("description")(e.target.value)} placeholder="Résumé affiché dans les résultats de recherche" />
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <FieldText label="Titre Open Graph (optionnel)" value={data.og_title} onChange={set("og_title")} />
+            <FieldText label="Description OG (optionnel)" value={data.og_description} onChange={set("og_description")} />
+          </div>
+
+          <ImageUploader label="Image de partage (og:image)" path={data.og_image} onChange={set("og_image")} />
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <Label>Robots</Label>
+              <select value={data.robots ?? ""} onChange={(e) => set("robots")(e.target.value)} className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                <option value="">index, follow (par défaut)</option>
+                <option value="noindex">noindex</option>
+                <option value="noindex, nofollow">noindex, nofollow</option>
+              </select>
+            </div>
+            <FieldText label="URL canonique (optionnel)" value={data.canonical} onChange={set("canonical")} />
+          </div>
+
+          <div className="flex justify-end">
+            <Button onClick={save} disabled={saving} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+              <Save className="h-4 w-4 mr-1" /> Enregistrer
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-6 space-y-3">
+          <h3 className="font-serif text-lg">Analyse SEO</h3>
+          <ul className="space-y-2 text-sm">
+            {checks.map((c, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span className={c.ok ? "text-emerald-600" : "text-red-600"}>{c.ok ? "●" : "○"}</span>
+                <span>
+                  <span className={c.ok ? "" : "font-medium"}>{c.label}</span>
+                  {c.hint && <span className="block text-xs text-muted-foreground">{c.hint}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="pt-3 border-t border-border/60">
+            <div className="text-xs uppercase tracking-widest text-muted-foreground mb-2">Aperçu Google</div>
+            <div className="p-3 bg-background border border-border/60 rounded-md space-y-0.5">
+              <div className="text-[13px] text-emerald-700 truncate">votre-site.com{page === "global" ? "" : `/${page === "home" ? "" : page}`}</div>
+              <div className="text-[18px] text-blue-800 leading-tight truncate">{data.title || "(titre manquant)"}</div>
+              <div className="text-[13px] text-muted-foreground line-clamp-2">{data.description || "(description manquante)"}</div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
