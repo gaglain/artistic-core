@@ -1,0 +1,95 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/settings")({
+  head: () => ({ meta: [{ title: "Réglages — Studio OS" }] }),
+  component: SettingsPage,
+});
+
+function SettingsPage() {
+  const [profile, setProfile] = useState<any>(null);
+  const [roles, setRoles] = useState<string[]>([]);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return;
+      const [p, r] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", data.user.id).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", data.user.id),
+      ]);
+      setProfile(p.data);
+      setRoles((r.data ?? []).map((x: any) => x.role));
+    });
+  }, []);
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!profile) return;
+    const form = new FormData(e.currentTarget);
+    const { error } = await supabase.from("profiles").update({
+      full_name: String(form.get("full_name") || ""),
+      phone: String(form.get("phone") || "") || null,
+      company: String(form.get("company") || "") || null,
+    }).eq("id", profile.id);
+    if (error) return toast.error(error.message);
+    toast.success("Profil mis à jour.");
+  }
+
+  return (
+    <div className="p-8 max-w-4xl">
+      <p className="text-xs uppercase tracking-widest text-accent mb-1">Compte</p>
+      <h1 className="font-serif text-4xl mb-8">Réglages</h1>
+
+      <div className="grid md:grid-cols-3 gap-6">
+        <Card className="md:col-span-2">
+          <CardHeader><CardTitle className="font-serif">Profil</CardTitle></CardHeader>
+          <CardContent>
+            {profile ? (
+              <form onSubmit={save} className="space-y-4">
+                <div><Label>Nom complet</Label><Input name="full_name" defaultValue={profile.full_name ?? ""} /></div>
+                <div><Label>Email</Label><Input value={profile.email ?? ""} disabled /></div>
+                <div><Label>Téléphone</Label><Input name="phone" defaultValue={profile.phone ?? ""} /></div>
+                <div><Label>Entreprise / studio</Label><Input name="company" defaultValue={profile.company ?? ""} /></div>
+                <Button type="submit" className="bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
+              </form>
+            ) : (
+              <p className="text-sm text-muted-foreground">Chargement…</p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="font-serif">Rôles</CardTitle></CardHeader>
+          <CardContent>
+            {roles.length ? (
+              <ul className="space-y-2 text-sm">
+                {roles.map((r) => <li key={r} className="px-3 py-2 bg-secondary/50 rounded-md">{r}</li>)}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">Aucun rôle attribué.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="mt-8 space-y-4">
+        <Card>
+          <CardHeader><CardTitle className="font-serif">À venir</CardTitle></CardHeader>
+          <CardContent className="text-sm text-muted-foreground grid md:grid-cols-2 gap-x-6 gap-y-2">
+            <div>· Gestion des collaborateurs et rôles</div>
+            <div>· Templates de projet et checklists</div>
+            <div>· Automatisations (règles trigger → action)</div>
+            <div>· Templates d'emails Resend</div>
+            <div>· Circuits de validation configurables</div>
+            <div>· Journal d'activité complet</div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
