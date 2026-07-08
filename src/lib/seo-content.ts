@@ -156,3 +156,93 @@ export function faviconUrl(brand?: BrandData): string {
 export function brandImageUrl(path?: string): string | undefined {
   return normalizeUrl(path);
 }
+
+// ---- JSON-LD builders --------------------------------------------------
+
+function ldScript(data: unknown) {
+  return { type: "application/ld+json" as const, children: JSON.stringify(data) };
+}
+
+export function organizationJsonLd(brand?: BrandData) {
+  const name = brand?.name || brand?.site_name || "Studio OS";
+  const logo = normalizeUrl(brand?.logo_url);
+  return ldScript({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name,
+    ...(logo ? { logo } : {}),
+    url: "/",
+  });
+}
+
+export function webSiteJsonLd(brand?: BrandData) {
+  const name = brand?.name || brand?.site_name || "Studio OS";
+  return ldScript({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name,
+    url: "/",
+  });
+}
+
+export function webPageJsonLd(opts: {
+  name: string;
+  description?: string;
+  path: string;
+  image?: string;
+  type?: "WebPage" | "AboutPage" | "ContactPage" | "CollectionPage";
+}) {
+  const image = normalizeUrl(opts.image);
+  return ldScript({
+    "@context": "https://schema.org",
+    "@type": opts.type ?? "WebPage",
+    name: opts.name,
+    url: opts.path,
+    ...(opts.description ? { description: opts.description } : {}),
+    ...(image ? { image } : {}),
+  });
+}
+
+export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
+  return ldScript({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((it, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: it.name,
+      item: it.path,
+    })),
+  });
+}
+
+export function creativeWorkJsonLd(opts: {
+  name: string;
+  description?: string;
+  path: string;
+  image?: string;
+  creatorName?: string;
+  datePublished?: string;
+  keywords?: string[];
+}) {
+  const image = normalizeUrl(opts.image) || opts.image;
+  return ldScript({
+    "@context": "https://schema.org",
+    "@type": "CreativeWork",
+    name: opts.name,
+    url: opts.path,
+    ...(opts.description ? { description: opts.description } : {}),
+    ...(image ? { image } : {}),
+    ...(opts.creatorName ? { creator: { "@type": "Organization", name: opts.creatorName } } : {}),
+    ...(opts.datePublished ? { datePublished: opts.datePublished } : {}),
+    ...(opts.keywords && opts.keywords.length ? { keywords: opts.keywords.join(", ") } : {}),
+  });
+}
+
+/** Common leaf-route head merging: canonical + og:url + WebPage JSON-LD. */
+export function leafLinksAndOgUrl(path: string) {
+  return {
+    links: [{ rel: "canonical", href: path }],
+    meta: [{ property: "og:url", content: path }],
+  };
+}
