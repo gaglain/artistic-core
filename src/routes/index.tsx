@@ -4,6 +4,7 @@ import { ArrowRight, Palette, Megaphone, Instagram, Music2 } from "lucide-react"
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
+import { useSiteContent, pick } from "@/lib/use-site-content";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -33,27 +34,36 @@ const activities = [
 ];
 
 function Index() {
+  const { data: content } = useSiteContent();
+  const heroEyebrow = pick(content, "home.hero", "eyebrow", "Studio indépendant");
+  const heroTitle = pick(content, "home.hero", "title", "Un studio, quatre métiers, une seule signature.");
+  const heroSubtitle = pick(content, "home.hero", "subtitle", "Direction artistique, marketing, community management et booking pour des marques et des groupes qui veulent une présence à la hauteur de leur ambition.");
+  const ctaPrimary = pick(content, "home.hero", "cta_primary_label", "Démarrer un projet");
+  const ctaSecondary = pick(content, "home.hero", "cta_secondary_label", "Voir le portfolio");
+  const actTitle = pick(content, "home.activities", "title", "Quatre expertises complémentaires.");
+  const finalTitle = pick(content, "home.cta", "title", "Une idée précise, un chantier ouvert, une tournée à monter ?");
+  const finalCta = pick(content, "home.cta", "button_label", "Prenons contact");
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main>
         {/* Hero */}
         <section className="container-studio py-24 md:py-36">
-          <p className="text-xs uppercase tracking-[0.2em] text-accent mb-6">Studio indépendant</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-accent mb-6">{heroEyebrow}</p>
           <h1 className="font-serif text-5xl md:text-7xl leading-[1.05] max-w-4xl">
-            Un studio, quatre métiers, une seule signature.
+            {heroTitle}
           </h1>
           <p className="mt-8 text-lg text-muted-foreground max-w-2xl">
-            Direction artistique, marketing, community management et booking pour des marques et des groupes qui veulent une présence à la hauteur de leur ambition.
+            {heroSubtitle}
           </p>
           <div className="mt-10 flex flex-wrap gap-3">
             <Button asChild size="lg" className="bg-accent hover:bg-accent/90 text-accent-foreground">
               <Link to="/contact">
-                Démarrer un projet <ArrowRight className="ml-2 h-4 w-4" />
+                {ctaPrimary} <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link to="/portfolio">Voir le portfolio</Link>
+              <Link to="/portfolio">{ctaSecondary}</Link>
             </Button>
           </div>
         </section>
@@ -62,7 +72,7 @@ function Index() {
         <section className="border-t border-border/60 bg-secondary/30">
           <div className="container-studio py-20">
             <div className="flex items-end justify-between mb-12">
-              <h2 className="font-serif text-3xl md:text-4xl max-w-md">Quatre expertises complémentaires.</h2>
+              <h2 className="font-serif text-3xl md:text-4xl max-w-md">{actTitle}</h2>
               <Link to="/services" className="text-sm text-accent hover:underline hidden md:inline">
                 Voir tous les services →
               </Link>
@@ -82,10 +92,10 @@ function Index() {
         {/* CTA */}
         <section className="container-studio py-24 text-center">
           <h2 className="font-serif text-4xl md:text-5xl max-w-2xl mx-auto">
-            Une idée précise, un chantier ouvert, une tournée à monter ?
+            {finalTitle}
           </h2>
           <Button asChild size="lg" className="mt-8 bg-accent hover:bg-accent/90 text-accent-foreground">
-            <Link to="/contact">Prenons contact</Link>
+            <Link to="/contact">{finalCta}</Link>
           </Button>
         </section>
       </main>
