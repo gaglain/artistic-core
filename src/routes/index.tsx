@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useSiteContent, pick } from "@/lib/use-site-content";
 import { SiteBlocks } from "@/components/site-block-renderer";
 import type { Section } from "@/lib/site-blocks";
-import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/")({
   loader: async ({ context }) => {
@@ -21,7 +21,8 @@ export const Route = createFileRoute("/")({
     return { seo: { page, global, brand } };
   },
   head: ({ loaderData }) => ({
-    meta: buildSeoMeta({
+    meta: [
+      ...buildSeoMeta({
       page: loaderData?.seo?.page ?? {},
       global: loaderData?.seo?.global,
       brand: loaderData?.seo?.brand,
@@ -29,7 +30,18 @@ export const Route = createFileRoute("/")({
         title: "Studio OS — Direction créative, CRM & production",
         description: "L'espace de travail complet pour freelances créatifs.",
       },
-    }),
+      }),
+      { property: "og:url", content: "/" },
+    ],
+    links: [{ rel: "canonical", href: "/" }],
+    scripts: [
+      webPageJsonLd({
+        name: loaderData?.seo?.page?.title ?? loaderData?.seo?.brand?.name ?? "Accueil",
+        description: loaderData?.seo?.page?.description ?? loaderData?.seo?.global?.description,
+        path: "/",
+        image: loaderData?.seo?.page?.og_image ?? loaderData?.seo?.global?.og_image,
+      }),
+    ],
   }),
   component: Index,
 });
