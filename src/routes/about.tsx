@@ -1,27 +1,40 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/about")({
   loader: async ({ context }) => {
     const [page, global, brand] = await Promise.all([
-      context.queryClient.ensureQueryData(pageSeoQueryOptions("about")).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("about")).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({} as BrandData)),
     ]);
     return { seo: { page, global, brand } };
   },
   head: ({ loaderData }) => ({
-    meta: buildSeoMeta({
-      page: loaderData?.seo?.page ?? {},
-      global: loaderData?.seo?.global,
-      brand: loaderData?.seo?.brand,
-      fallback: {
-        title: "À propos — Studio OS",
-        description: "Un studio indépendant qui croise direction artistique, marketing, community management et booking.",
-      },
-    }),
+    meta: [
+      ...buildSeoMeta({
+        page: loaderData?.seo?.page ?? {},
+        global: loaderData?.seo?.global,
+        brand: loaderData?.seo?.brand,
+        fallback: {
+          title: "À propos — Studio OS",
+          description: "Un studio indépendant qui croise direction artistique, marketing, community management et booking.",
+        },
+      }),
+      { property: "og:url", content: "/about" },
+    ],
+    links: [{ rel: "canonical", href: "/about" }],
+    scripts: [
+      webPageJsonLd({
+        type: "AboutPage",
+        name: loaderData?.seo?.page?.title ?? "À propos",
+        description: loaderData?.seo?.page?.description,
+        path: "/about",
+        image: loaderData?.seo?.page?.og_image ?? loaderData?.seo?.global?.og_image,
+      }),
+    ],
   }),
   component: AboutPage,
 });

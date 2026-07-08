@@ -10,7 +10,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { z } from "zod";
-import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 const schema = z.object({
   full_name: z.string().trim().min(1).max(120),
@@ -23,22 +23,35 @@ const schema = z.object({
 export const Route = createFileRoute("/contact")({
   loader: async ({ context }) => {
     const [page, global, brand] = await Promise.all([
-      context.queryClient.ensureQueryData(pageSeoQueryOptions("contact")).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("contact")).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({} as BrandData)),
     ]);
     return { seo: { page, global, brand } };
   },
   head: ({ loaderData }) => ({
-    meta: buildSeoMeta({
-      page: loaderData?.seo?.page ?? {},
-      global: loaderData?.seo?.global,
-      brand: loaderData?.seo?.brand,
-      fallback: {
-        title: "Contact — Studio OS",
-        description: "Parlez-moi de votre projet. Réponse sous 48 heures ouvrées.",
-      },
-    }),
+    meta: [
+      ...buildSeoMeta({
+        page: loaderData?.seo?.page ?? {},
+        global: loaderData?.seo?.global,
+        brand: loaderData?.seo?.brand,
+        fallback: {
+          title: "Contact — Studio OS",
+          description: "Parlez-moi de votre projet. Réponse sous 48 heures ouvrées.",
+        },
+      }),
+      { property: "og:url", content: "/contact" },
+    ],
+    links: [{ rel: "canonical", href: "/contact" }],
+    scripts: [
+      webPageJsonLd({
+        type: "ContactPage",
+        name: loaderData?.seo?.page?.title ?? "Contact",
+        description: loaderData?.seo?.page?.description,
+        path: "/contact",
+        image: loaderData?.seo?.page?.og_image ?? loaderData?.seo?.global?.og_image,
+      }),
+    ],
   }),
   component: ContactPage,
 });

@@ -1,27 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/legal")({
   loader: async ({ context }) => {
     const [page, global, brand] = await Promise.all([
-      context.queryClient.ensureQueryData(pageSeoQueryOptions("legal")).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("legal")).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({} as BrandData)),
     ]);
     return { seo: { page, global, brand } };
   },
   head: ({ loaderData }) => ({
-    meta: buildSeoMeta({
-      page: { robots: "noindex", ...(loaderData?.seo?.page ?? {}) },
-      global: loaderData?.seo?.global,
-      brand: loaderData?.seo?.brand,
-      fallback: {
-        title: "Mentions légales — Studio OS",
-        description: "Informations légales et politique de confidentialité.",
-      },
-    }),
+    meta: [
+      ...buildSeoMeta({
+        page: { robots: "noindex", ...(loaderData?.seo?.page ?? {}) },
+        global: loaderData?.seo?.global,
+        brand: loaderData?.seo?.brand,
+        fallback: {
+          title: "Mentions légales — Studio OS",
+          description: "Informations légales et politique de confidentialité.",
+        },
+      }),
+      { property: "og:url", content: "/legal" },
+    ],
+    links: [{ rel: "canonical", href: "/legal" }],
   }),
   component: LegalPage,
 });

@@ -7,6 +7,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { z } from "zod";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { Suspense } from "react";
+import { creativeWorkJsonLd, breadcrumbJsonLd } from "@/lib/seo-content";
 
 const getProject = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(200) }).parse(input))
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/portfolio/$slug")({
       return { meta: [{ title: "Projet introuvable" }, { name: "robots", content: "noindex" }] };
     }
     const p = loaderData as any;
+    const path = `/portfolio/${p.slug}`;
     return {
       meta: [
         { title: `${p.title} — Studio OS` },
@@ -42,6 +44,25 @@ export const Route = createFileRoute("/portfolio/$slug")({
         { property: "og:title", content: p.title },
         { property: "og:description", content: p.subtitle || "" },
         ...(p.cover_url ? [{ property: "og:image", content: p.cover_url }] : []),
+        { property: "og:type", content: "article" },
+        { property: "og:url", content: path },
+      ],
+      links: [{ rel: "canonical", href: path }],
+      scripts: [
+        creativeWorkJsonLd({
+          name: p.title,
+          description: p.subtitle || (p.description?.slice(0, 300) ?? undefined),
+          path,
+          image: p.cover_url,
+          creatorName: p.client_name || "Studio OS",
+          datePublished: p.year ? String(p.year) : undefined,
+          keywords: Array.isArray(p.tags) ? p.tags : undefined,
+        }),
+        breadcrumbJsonLd([
+          { name: "Accueil", path: "/" },
+          { name: "Portfolio", path: "/portfolio" },
+          { name: p.title, path },
+        ]),
       ],
     };
   },
