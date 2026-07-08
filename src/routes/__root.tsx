@@ -90,8 +90,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     return { brand, seo };
   },
   head: ({ loaderData }) => {
-    const brand = loaderData?.brand ?? {};
-    const seo = loaderData?.seo ?? {};
+    const brand = (loaderData?.brand ?? {}) as import("@/lib/seo-content").BrandData;
+    const seo = (loaderData?.seo ?? {}) as import("@/lib/seo-content").SeoData;
     const siteName = brand.name || "Studio OS";
     const defaultTitle = seo.title || `${siteName} — Direction créative, CRM & production`;
     const defaultDescription =
