@@ -7,18 +7,24 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Plus, Trash2, Clock, Timer } from "lucide-react";
+import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 const tasksQuery = queryOptions({
   queryKey: ["tasks"],
-  queryFn: async () => (await supabase.from("tasks").select("*, project:projects(title)").order("created_at", { ascending: false })).data ?? [],
+  queryFn: async () =>
+    (await supabase
+      .from("tasks")
+      .select("*, project:projects(id,title,default_hourly_rate), time_entries:task_time_entries(id,minutes,occurred_on,note)")
+      .order("created_at", { ascending: false })).data ?? [],
 });
 const projectsListQuery = queryOptions({
   queryKey: ["projects-simple"],
-  queryFn: async () => (await supabase.from("projects").select("id,title").order("title")).data ?? [],
+  queryFn: async () => (await supabase.from("projects").select("id,title,default_hourly_rate").order("title")).data ?? [],
 });
 
 export const Route = createFileRoute("/_authenticated/tasks")({
@@ -32,6 +38,24 @@ export const Route = createFileRoute("/_authenticated/tasks")({
 const STATUSES = ["todo", "in_progress", "review", "done"];
 const STATUS_LABEL: Record<string, string> = { todo: "À faire", in_progress: "En cours", review: "En revue", done: "Terminé" };
 
+function totalMinutes(t: any): number {
+  return (t.time_entries ?? []).reduce((s: number, e: any) => s + (e.minutes ?? 0), 0);
+}
+function fmtDuration(min: number): string {
+  if (!min) return "0 min";
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h}h${m ? String(m).padStart(2, "0") : ""}` : `${m} min`;
+}
+function taskRate(t: any): number | null {
+  return t.hourly_rate ?? t.project?.default_hourly_rate ?? null;
+}
+function taskCost(t: any): number | null {
+  const rate = taskRate(t);
+  if (!rate) return null;
+  return (totalMinutes(t) / 60) * Number(rate);
+}
+
 function TasksPage() {
   return (
     <div className="p-8 max-w-7xl">
@@ -41,30 +65,48 @@ function TasksPage() {
           <h1 className="font-serif text-4xl">Tâches</h1>
         </div>
       </div>
-      <Suspense fallback={null}><TasksBoard /></Suspense>
+      <Suspense fallback={null}><TasksModule /></Suspense>
     </div>
   );
 }
 
-function TasksBoard() {
+function TasksModule() {
   const { data } = useSuspenseQuery(tasksQuery);
   const { data: projects } = useSuspenseQuery(projectsListQuery);
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [detailTask, setDetailTask] = useState<any | null>(null);
+
+  const totals = useMemo(() => {
+    let minutes = 0;
+    let billable = 0;
+    for (const t of data) {
+      const m = totalMinutes(t);
+      minutes += m;
+      const c = taskCost(t);
+      if (c) billable += c;
+    }
+    return { minutes, billable };
+  }, [data]);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const hEst = Number(form.get("estimated_hours") || 0);
+    const mEst = Number(form.get("estimated_minutes_extra") || 0);
+    const estMinutes = hEst * 60 + mEst;
     const { error } = await supabase.from("tasks").insert({
       title: String(form.get("title") ?? ""),
       description: String(form.get("description") || "") || null,
       project_id: String(form.get("project_id") || "") || null,
       priority: String(form.get("priority") || "normal"),
       due_date: form.get("due_date") ? new Date(String(form.get("due_date"))).toISOString() : null,
+      estimated_minutes: estMinutes > 0 ? estMinutes : null,
+      hourly_rate: form.get("hourly_rate") ? Number(form.get("hourly_rate")) : null,
     });
     if (error) return toast.error(error.message);
     toast.success("Tâche créée.");
-    setOpen(false);
+    setCreateOpen(false);
     qc.invalidateQueries({ queryKey: ["tasks"] });
   }
 
@@ -77,67 +119,392 @@ function TasksBoard() {
     qc.invalidateQueries({ queryKey: ["tasks"] });
   }
 
+  async function setStatus(t: any, status: string) {
+    await supabase.from("tasks").update({
+      status,
+      completed_at: status === "done" ? new Date().toISOString() : null,
+    }).eq("id", t.id);
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground"><Plus className="h-4 w-4 mr-1" /> Nouvelle tâche</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle className="font-serif text-2xl">Nouvelle tâche</DialogTitle></DialogHeader>
-            <form onSubmit={create} className="space-y-4">
-              <div><Label htmlFor="t-title">Titre</Label><Input id="t-title" name="title" required /></div>
-              <div><Label htmlFor="t-desc">Description</Label><Textarea id="t-desc" name="description" rows={3} /></div>
-              <div>
-                <Label htmlFor="t-project">Projet</Label>
-                <select name="project_id" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
-                  <option value="">—</option>
-                  {projects.map((p: any) => <option key={p.id} value={p.id}>{p.title}</option>)}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label htmlFor="t-priority">Priorité</Label>
-                  <select name="priority" defaultValue="normal" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
-                    <option value="low">Basse</option>
-                    <option value="normal">Normale</option>
-                    <option value="high">Haute</option>
-                    <option value="urgent">Urgente</option>
-                  </select>
-                </div>
-                <div><Label htmlFor="t-due">Échéance</Label><Input id="t-due" name="due_date" type="date" /></div>
-              </div>
-              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">Créer</Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+    <>
+      {/* Summary strip */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <SummaryCard label="Tâches" value={String(data.length)} />
+        <SummaryCard label="En cours" value={String(data.filter((t: any) => t.status === "in_progress").length)} />
+        <SummaryCard label="Temps saisi" value={fmtDuration(totals.minutes)} />
+        <SummaryCard label="Valorisation" value={totals.billable.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })} />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {STATUSES.map((status) => (
-          <div key={status} className="bg-secondary/40 rounded-lg p-3 min-h-[320px]">
-            <div className="text-xs uppercase tracking-widest text-muted-foreground mb-3">{STATUS_LABEL[status]}</div>
-            <div className="space-y-2">
-              {data.filter((t: any) => t.status === status).map((t: any) => (
-                <div key={t.id} className="p-3 bg-card rounded-md border border-border/60">
-                  <div className="flex items-start gap-2">
-                    <Checkbox checked={t.status === "done"} onCheckedChange={() => toggle(t)} />
-                    <div className="flex-1">
-                      <div className={`text-sm ${t.status === "done" ? "line-through text-muted-foreground" : ""}`}>{t.title}</div>
-                      <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        {t.project?.title && <Badge variant="outline" className="text-xs">{t.project.title}</Badge>}
-                        {t.priority && t.priority !== "normal" && <Badge variant="secondary" className="text-xs">{t.priority}</Badge>}
-                        {t.due_date && <span className="text-xs text-muted-foreground">{new Date(t.due_date).toLocaleDateString("fr-FR")}</span>}
-                      </div>
-                    </div>
+      <Tabs defaultValue="list">
+        <div className="flex items-center justify-between mb-4">
+          <TabsList>
+            <TabsTrigger value="list">Liste</TabsTrigger>
+            <TabsTrigger value="kanban">Kanban</TabsTrigger>
+            <TabsTrigger value="calendar">Calendrier</TabsTrigger>
+          </TabsList>
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground"><Plus className="h-4 w-4 mr-1" /> Nouvelle tâche</Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
+              <DialogHeader><DialogTitle className="font-serif text-2xl">Nouvelle tâche</DialogTitle></DialogHeader>
+              <form onSubmit={create} className="space-y-4">
+                <div><Label htmlFor="t-title">Titre</Label><Input id="t-title" name="title" required /></div>
+                <div><Label htmlFor="t-desc">Description</Label><Textarea id="t-desc" name="description" rows={3} /></div>
+                <div>
+                  <Label htmlFor="t-project">Projet</Label>
+                  <select id="t-project" name="project_id" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                    <option value="">—</option>
+                    {projects.map((p: any) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="t-priority">Priorité</Label>
+                    <select id="t-priority" name="priority" defaultValue="normal" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                      <option value="low">Basse</option>
+                      <option value="normal">Normale</option>
+                      <option value="high">Haute</option>
+                      <option value="urgent">Urgente</option>
+                    </select>
                   </div>
+                  <div><Label htmlFor="t-due">Échéance</Label><Input id="t-due" name="due_date" type="date" /></div>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div><Label htmlFor="t-est-h">Estim. (h)</Label><Input id="t-est-h" name="estimated_hours" type="number" min={0} step={1} placeholder="0" /></div>
+                  <div><Label htmlFor="t-est-m">Estim. (min)</Label><Input id="t-est-m" name="estimated_minutes_extra" type="number" min={0} max={59} step={5} placeholder="0" /></div>
+                  <div><Label htmlFor="t-rate">Taux €/h</Label><Input id="t-rate" name="hourly_rate" type="number" min={0} step={1} placeholder="hérité du projet" /></div>
+                </div>
+                <DialogFooter>
+                  <Button type="submit" className="bg-accent hover:bg-accent/90 text-accent-foreground">Créer</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <TabsContent value="list">
+          <ListView tasks={data} onOpen={setDetailTask} onToggle={toggle} />
+        </TabsContent>
+        <TabsContent value="kanban">
+          <KanbanView tasks={data} onOpen={setDetailTask} onSetStatus={setStatus} />
+        </TabsContent>
+        <TabsContent value="calendar">
+          <CalendarView tasks={data} onOpen={setDetailTask} />
+        </TabsContent>
+      </Tabs>
+
+      <TaskDetailDialog task={detailTask} onClose={() => setDetailTask(null)} projects={projects} />
+    </>
+  );
+}
+
+function SummaryCard({ label, value }: { label: string; value: string }) {
+  return (
+    <Card>
+      <CardContent className="p-4">
+        <p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
+        <p className="font-serif text-2xl mt-1">{value}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function TaskMeta({ t }: { t: any }) {
+  const spent = totalMinutes(t);
+  const est = t.estimated_minutes ?? 0;
+  const rate = taskRate(t);
+  const cost = taskCost(t);
+  return (
+    <div className="flex items-center gap-2 flex-wrap text-xs">
+      {t.project?.title && <Badge variant="outline">{t.project.title}</Badge>}
+      {t.priority && t.priority !== "normal" && <Badge variant="secondary">{t.priority}</Badge>}
+      {t.due_date && <span className="text-muted-foreground">📅 {new Date(t.due_date).toLocaleDateString("fr-FR")}</span>}
+      {(spent > 0 || est > 0) && (
+        <span className="text-muted-foreground inline-flex items-center gap-1">
+          <Clock className="h-3 w-3" /> {fmtDuration(spent)}{est ? ` / ${fmtDuration(est)}` : ""}
+        </span>
+      )}
+      {rate && cost != null && (
+        <span className="text-accent">
+          {cost.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ListView({ tasks, onOpen, onToggle }: { tasks: any[]; onOpen: (t: any) => void; onToggle: (t: any) => void }) {
+  if (tasks.length === 0) {
+    return <div className="p-12 text-center border border-dashed border-border rounded-lg"><p className="text-muted-foreground">Aucune tâche.</p></div>;
+  }
+  return (
+    <div className="border border-border/60 rounded-lg divide-y divide-border/60 bg-card">
+      {tasks.map((t) => (
+        <div key={t.id} className="p-3 flex items-start gap-3 hover:bg-secondary/30 cursor-pointer" onClick={() => onOpen(t)}>
+          <div onClick={(e) => e.stopPropagation()}>
+            <Checkbox checked={t.status === "done"} onCheckedChange={() => onToggle(t)} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className={`text-sm ${t.status === "done" ? "line-through text-muted-foreground" : ""}`}>{t.title}</div>
+            <div className="mt-1"><TaskMeta t={t} /></div>
+          </div>
+          <Badge variant="outline" className="text-xs shrink-0">{STATUS_LABEL[t.status] ?? t.status}</Badge>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function KanbanView({ tasks, onOpen, onSetStatus }: { tasks: any[]; onOpen: (t: any) => void; onSetStatus: (t: any, s: string) => void }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {STATUSES.map((status) => (
+        <div
+          key={status}
+          className="bg-secondary/40 rounded-lg p-3 min-h-[320px]"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            const id = e.dataTransfer.getData("text/plain");
+            const t = tasks.find((x) => x.id === id);
+            if (t && t.status !== status) onSetStatus(t, status);
+          }}
+        >
+          <div className="text-xs uppercase tracking-widest text-muted-foreground mb-3">{STATUS_LABEL[status]}</div>
+          <div className="space-y-2">
+            {tasks.filter((t: any) => t.status === status).map((t: any) => (
+              <div
+                key={t.id}
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)}
+                onClick={() => onOpen(t)}
+                className="p-3 bg-card rounded-md border border-border/60 cursor-pointer hover:border-accent/60"
+              >
+                <div className="text-sm">{t.title}</div>
+                <div className="mt-2"><TaskMeta t={t} /></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CalendarView({ tasks, onOpen }: { tasks: any[]; onOpen: (t: any) => void }) {
+  const [monthCursor, setMonthCursor] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+
+  const start = new Date(monthCursor);
+  const dayOfWeek = (start.getDay() + 6) % 7; // Monday=0
+  const gridStart = new Date(start);
+  gridStart.setDate(1 - dayOfWeek);
+  const cells: Date[] = Array.from({ length: 42 }, (_, i) => {
+    const d = new Date(gridStart);
+    d.setDate(gridStart.getDate() + i);
+    return d;
+  });
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, any[]>();
+    for (const t of tasks) {
+      if (!t.due_date) continue;
+      const key = new Date(t.due_date).toISOString().slice(0, 10);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(t);
+    }
+    return map;
+  }, [tasks]);
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-3">
+        <Button variant="ghost" size="sm" onClick={() => setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1))}>←</Button>
+        <div className="font-serif text-xl capitalize">
+          {monthCursor.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1))}>→</Button>
+      </div>
+      <div className="grid grid-cols-7 gap-px bg-border/60 rounded-lg overflow-hidden border border-border/60">
+        {["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((d) => (
+          <div key={d} className="bg-secondary/60 text-xs uppercase tracking-widest text-muted-foreground p-2 text-center">{d}</div>
+        ))}
+        {cells.map((d, i) => {
+          const inMonth = d.getMonth() === monthCursor.getMonth();
+          const key = d.toISOString().slice(0, 10);
+          const dayTasks = byDay.get(key) ?? [];
+          const isToday = key === new Date().toISOString().slice(0, 10);
+          return (
+            <div key={i} className={`bg-card min-h-[110px] p-1.5 text-xs ${inMonth ? "" : "opacity-40"}`}>
+              <div className={`text-right mb-1 ${isToday ? "text-accent font-semibold" : "text-muted-foreground"}`}>{d.getDate()}</div>
+              <div className="space-y-1">
+                {dayTasks.slice(0, 3).map((t: any) => (
+                  <button
+                    key={t.id}
+                    onClick={() => onOpen(t)}
+                    className={`w-full text-left px-1.5 py-1 rounded truncate ${t.status === "done" ? "bg-muted line-through text-muted-foreground" : "bg-accent/15 text-accent hover:bg-accent/25"}`}
+                  >
+                    {t.title}
+                  </button>
+                ))}
+                {dayTasks.length > 3 && <div className="text-muted-foreground">+{dayTasks.length - 3}…</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClose: () => void; projects: any[] }) {
+  const qc = useQueryClient();
+  const open = !!task;
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!task) return;
+    const f = new FormData(e.currentTarget);
+    const hEst = Number(f.get("estimated_hours") || 0);
+    const mEst = Number(f.get("estimated_minutes_extra") || 0);
+    const estMinutes = hEst * 60 + mEst;
+    const patch: any = {
+      title: String(f.get("title") ?? "").trim() || task.title,
+      description: String(f.get("description") ?? "") || null,
+      project_id: String(f.get("project_id") || "") || null,
+      priority: String(f.get("priority") || "normal"),
+      status: String(f.get("status") || task.status),
+      due_date: f.get("due_date") ? new Date(String(f.get("due_date"))).toISOString() : null,
+      estimated_minutes: estMinutes > 0 ? estMinutes : null,
+      hourly_rate: f.get("hourly_rate") ? Number(f.get("hourly_rate")) : null,
+    };
+    const { error } = await supabase.from("tasks").update(patch).eq("id", task.id);
+    if (error) return toast.error(error.message);
+    toast.success("Tâche mise à jour.");
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+    onClose();
+  }
+
+  async function addEntry(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!task) return;
+    const f = new FormData(e.currentTarget);
+    const h = Number(f.get("h") || 0);
+    const m = Number(f.get("m") || 0);
+    const minutes = h * 60 + m;
+    if (minutes <= 0) return toast.error("Durée requise");
+    const { data: userData } = await supabase.auth.getUser();
+    const { error } = await supabase.from("task_time_entries").insert({
+      task_id: task.id,
+      user_id: userData.user?.id ?? null,
+      minutes,
+      occurred_on: String(f.get("occurred_on") || new Date().toISOString().slice(0, 10)),
+      note: String(f.get("note") || "") || null,
+    });
+    if (error) return toast.error(error.message);
+    toast.success("Temps ajouté.");
+    (e.currentTarget as HTMLFormElement).reset();
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
+
+  async function removeEntry(id: string) {
+    const { error } = await supabase.from("task_time_entries").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
+
+  if (!task) return null;
+  const estH = Math.floor((task.estimated_minutes ?? 0) / 60);
+  const estM = (task.estimated_minutes ?? 0) % 60;
+  const spent = totalMinutes(task);
+  const rate = taskRate(task);
+  const cost = taskCost(task);
+  const entries = [...(task.time_entries ?? [])].sort((a: any, b: any) => (a.occurred_on < b.occurred_on ? 1 : -1));
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader><DialogTitle className="font-serif text-2xl">Tâche</DialogTitle></DialogHeader>
+
+        <form onSubmit={save} className="space-y-4">
+          <div><Label htmlFor="d-title">Titre</Label><Input id="d-title" name="title" defaultValue={task.title} required /></div>
+          <div><Label htmlFor="d-desc">Description</Label><Textarea id="d-desc" name="description" rows={3} defaultValue={task.description ?? ""} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="d-project">Projet</Label>
+              <select id="d-project" name="project_id" defaultValue={task.project_id ?? ""} className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                <option value="">—</option>
+                {projects.map((p: any) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="d-status">Statut</Label>
+              <select id="d-status" name="status" defaultValue={task.status} className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="d-priority">Priorité</Label>
+              <select id="d-priority" name="priority" defaultValue={task.priority ?? "normal"} className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                <option value="low">Basse</option>
+                <option value="normal">Normale</option>
+                <option value="high">Haute</option>
+                <option value="urgent">Urgente</option>
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="d-due">Échéance</Label>
+              <Input id="d-due" name="due_date" type="date" defaultValue={task.due_date ? new Date(task.due_date).toISOString().slice(0, 10) : ""} />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div><Label htmlFor="d-est-h">Estim. (h)</Label><Input id="d-est-h" name="estimated_hours" type="number" min={0} defaultValue={estH} /></div>
+            <div><Label htmlFor="d-est-m">Estim. (min)</Label><Input id="d-est-m" name="estimated_minutes_extra" type="number" min={0} max={59} step={5} defaultValue={estM} /></div>
+            <div><Label htmlFor="d-rate">Taux €/h</Label><Input id="d-rate" name="hourly_rate" type="number" min={0} step={1} defaultValue={task.hourly_rate ?? ""} placeholder={task.project?.default_hourly_rate ? `projet: ${task.project.default_hourly_rate}€` : ""} /></div>
+          </div>
+          <DialogFooter>
+            <Button type="submit" className="bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
+          </DialogFooter>
+        </form>
+
+        <div className="mt-6 border-t border-border/60 pt-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-serif text-xl flex items-center gap-2"><Timer className="h-5 w-5" /> Temps passé</h3>
+            <div className="text-sm text-muted-foreground">
+              {fmtDuration(spent)}
+              {task.estimated_minutes ? ` / ${fmtDuration(task.estimated_minutes)}` : ""}
+              {rate && cost != null ? ` · ${cost.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })} (${rate}€/h)` : ""}
+            </div>
+          </div>
+
+          <form onSubmit={addEntry} className="grid grid-cols-1 sm:grid-cols-5 gap-2 mb-4">
+            <Input name="h" type="number" min={0} step={1} placeholder="Heures" />
+            <Input name="m" type="number" min={0} max={59} step={5} placeholder="Minutes" />
+            <Input name="occurred_on" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />
+            <Input name="note" placeholder="Note (optionnelle)" className="sm:col-span-1" />
+            <Button type="submit" size="sm">Ajouter</Button>
+          </form>
+
+          {entries.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Aucune saisie pour l'instant.</p>
+          ) : (
+            <div className="border border-border/60 rounded-lg divide-y divide-border/60">
+              {entries.map((e: any) => (
+                <div key={e.id} className="p-3 flex items-center gap-3 text-sm">
+                  <div className="w-24 text-muted-foreground">{new Date(e.occurred_on).toLocaleDateString("fr-FR")}</div>
+                  <div className="w-20 font-medium">{fmtDuration(e.minutes)}</div>
+                  <div className="flex-1 text-muted-foreground">{e.note}</div>
+                  <Button variant="ghost" size="icon" onClick={() => removeEntry(e.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
             </div>
-          </div>
-        ))}
-      </div>
-    </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
