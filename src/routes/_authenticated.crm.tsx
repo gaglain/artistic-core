@@ -116,18 +116,20 @@ function ClientsTab() {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {data.map((c: any) => (
-            <Card key={c.id}>
-              <CardHeader>
+            <Link key={c.id} to="/clients/$id" params={{ id: c.id }} className="block">
+              <Card className="h-full hover:border-accent/60 transition-colors">
+                <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif text-xl">{c.name}</CardTitle>
                   <Badge variant="secondary">{c.status}</Badge>
                 </div>
                 {c.sector && <p className="text-xs text-muted-foreground uppercase tracking-widest">{c.sector}</p>}
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">
-                {c.primary_contact_email ?? "—"}
-              </CardContent>
-            </Card>
+                </CardHeader>
+                <CardContent className="text-sm text-muted-foreground">
+                  {c.primary_contact_email ?? "—"}
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}
