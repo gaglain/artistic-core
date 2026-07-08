@@ -6,7 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { Suspense } from "react";
-import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 const listPortfolio = createServerFn({ method: "GET" }).handler(async () => {
   const supabase = createClient<Database>(
@@ -31,22 +31,35 @@ export const Route = createFileRoute("/portfolio")({
   loader: async ({ context }) => {
     const [_, page, global, brand] = await Promise.all([
       context.queryClient.ensureQueryData(portfolioQuery),
-      context.queryClient.ensureQueryData(pageSeoQueryOptions("portfolio")).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("portfolio")).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({} as BrandData)),
     ]);
     return { seo: { page, global, brand } };
   },
   head: ({ loaderData }) => ({
-    meta: buildSeoMeta({
-      page: loaderData?.seo?.page ?? {},
-      global: loaderData?.seo?.global,
-      brand: loaderData?.seo?.brand,
-      fallback: {
-        title: "Portfolio — Studio OS",
-        description: "Une sélection de projets récents : identités, campagnes, contenus, tournées.",
-      },
-    }),
+    meta: [
+      ...buildSeoMeta({
+        page: loaderData?.seo?.page ?? {},
+        global: loaderData?.seo?.global,
+        brand: loaderData?.seo?.brand,
+        fallback: {
+          title: "Portfolio — Studio OS",
+          description: "Une sélection de projets récents : identités, campagnes, contenus, tournées.",
+        },
+      }),
+      { property: "og:url", content: "/portfolio" },
+    ],
+    links: [{ rel: "canonical", href: "/portfolio" }],
+    scripts: [
+      webPageJsonLd({
+        type: "CollectionPage",
+        name: loaderData?.seo?.page?.title ?? "Portfolio",
+        description: loaderData?.seo?.page?.description,
+        path: "/portfolio",
+        image: loaderData?.seo?.page?.og_image ?? loaderData?.seo?.global?.og_image,
+      }),
+    ],
   }),
   component: PortfolioPage,
 });
