@@ -1099,6 +1099,7 @@ export type Database = {
           cover_url: string | null
           created_at: string
           created_by: string | null
+          default_hourly_rate: number | null
           delivered_at: string | null
           due_date: string | null
           id: string
@@ -1119,6 +1120,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          default_hourly_rate?: number | null
           delivered_at?: string | null
           due_date?: string | null
           id?: string
@@ -1139,6 +1141,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          default_hourly_rate?: number | null
           delivered_at?: string | null
           due_date?: string | null
           id?: string
@@ -1279,6 +1282,47 @@ export type Database = {
           },
         ]
       }
+      task_time_entries: {
+        Row: {
+          created_at: string
+          id: string
+          minutes: number
+          note: string | null
+          occurred_on: string
+          task_id: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          minutes: number
+          note?: string | null
+          occurred_on?: string
+          task_id: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          minutes?: number
+          note?: string | null
+          occurred_on?: string
+          task_id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_time_entries_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tasks: {
         Row: {
           assignee_id: string | null
@@ -1288,6 +1332,8 @@ export type Database = {
           created_by: string | null
           description: string | null
           due_date: string | null
+          estimated_minutes: number | null
+          hourly_rate: number | null
           id: string
           is_recurring: boolean
           parent_task_id: string | null
@@ -1307,6 +1353,8 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           due_date?: string | null
+          estimated_minutes?: number | null
+          hourly_rate?: number | null
           id?: string
           is_recurring?: boolean
           parent_task_id?: string | null
@@ -1326,6 +1374,8 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           due_date?: string | null
+          estimated_minutes?: number | null
+          hourly_rate?: number | null
           id?: string
           is_recurring?: boolean
           parent_task_id?: string | null
