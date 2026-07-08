@@ -922,6 +922,39 @@ export type Database = {
           },
         ]
       }
+      page_sections: {
+        Row: {
+          block_type: string
+          created_at: string
+          data: Json
+          id: string
+          is_published: boolean
+          page: string
+          position: number
+          updated_at: string
+        }
+        Insert: {
+          block_type: string
+          created_at?: string
+          data?: Json
+          id?: string
+          is_published?: boolean
+          page: string
+          position?: number
+          updated_at?: string
+        }
+        Update: {
+          block_type?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          is_published?: boolean
+          page?: string
+          position?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           amount: number

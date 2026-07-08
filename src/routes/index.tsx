@@ -1,10 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { ArrowRight, Palette, Megaphone, Instagram, Music2 } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
 import { useSiteContent, pick } from "@/lib/use-site-content";
+import { SiteBlocks } from "@/components/site-block-renderer";
+import type { Section } from "@/lib/site-blocks";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -34,7 +38,20 @@ const activities = [
 ];
 
 function Index() {
+  const { data: sections } = useQuery({
+    queryKey: ["public-home-sections"],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from("page_sections")
+        .select("*")
+        .eq("page", "home")
+        .eq("is_published", true)
+        .order("position", { ascending: true });
+      return (data ?? []) as Section[];
+    },
+  });
   const { data: content } = useSiteContent();
+  const hasSections = (sections?.length ?? 0) > 0;
   const heroEyebrow = pick(content, "home.hero", "eyebrow", "Studio indépendant");
   const heroTitle = pick(content, "home.hero", "title", "Un studio, quatre métiers, une seule signature.");
   const heroSubtitle = pick(content, "home.hero", "subtitle", "Direction artistique, marketing, community management et booking pour des marques et des groupes qui veulent une présence à la hauteur de leur ambition.");
@@ -47,6 +64,10 @@ function Index() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main>
+        {hasSections ? (
+          <SiteBlocks sections={sections!} />
+        ) : (
+          <>
         {/* Hero */}
         <section className="container-studio py-24 md:py-36">
           <p className="text-xs uppercase tracking-[0.2em] text-accent mb-6">{heroEyebrow}</p>
@@ -98,6 +119,8 @@ function Index() {
             <Link to="/contact">{finalCta}</Link>
           </Button>
         </section>
+          </>
+        )}
       </main>
       <SiteFooter />
     </div>
