@@ -44,57 +44,176 @@ export type Database = {
         }
         Relationships: []
       }
+      client_recurrences: {
+        Row: {
+          active: boolean
+          amount: number | null
+          auto_invoice: boolean
+          client_id: string
+          created_at: string
+          created_by: string | null
+          currency: string | null
+          description: string | null
+          end_date: string | null
+          frequency: string
+          id: string
+          interval_months: number
+          label: string
+          next_run_date: string | null
+          notes: string | null
+          start_date: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          amount?: number | null
+          auto_invoice?: boolean
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string | null
+          description?: string | null
+          end_date?: string | null
+          frequency?: string
+          id?: string
+          interval_months?: number
+          label: string
+          next_run_date?: string | null
+          notes?: string | null
+          start_date?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          amount?: number | null
+          auto_invoice?: boolean
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string | null
+          description?: string | null
+          end_date?: string | null
+          frequency?: string
+          id?: string
+          interval_months?: number
+          label?: string
+          next_run_date?: string | null
+          notes?: string | null
+          start_date?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_recurrences_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clients: {
         Row: {
+          bic: string | null
           billing_address: string | null
+          billing_address_line1: string | null
+          billing_address_line2: string | null
+          billing_city: string | null
+          billing_country: string | null
+          billing_postal_code: string | null
           company_id: string | null
           created_at: string
           created_by: string | null
+          iban: string | null
           id: string
+          legal_name: string | null
           name: string
           notes: string | null
+          payment_terms_days: number | null
           portal_user_id: string | null
           primary_contact_email: string | null
           primary_contact_phone: string | null
           sector: string | null
+          shipping_address_line1: string | null
+          shipping_address_line2: string | null
+          shipping_city: string | null
+          shipping_country: string | null
+          shipping_postal_code: string | null
+          siret: string | null
           slug: string | null
           status: string
           tags: string[] | null
           updated_at: string
+          vat_number: string | null
+          website: string | null
         }
         Insert: {
+          bic?: string | null
           billing_address?: string | null
+          billing_address_line1?: string | null
+          billing_address_line2?: string | null
+          billing_city?: string | null
+          billing_country?: string | null
+          billing_postal_code?: string | null
           company_id?: string | null
           created_at?: string
           created_by?: string | null
+          iban?: string | null
           id?: string
+          legal_name?: string | null
           name: string
           notes?: string | null
+          payment_terms_days?: number | null
           portal_user_id?: string | null
           primary_contact_email?: string | null
           primary_contact_phone?: string | null
           sector?: string | null
+          shipping_address_line1?: string | null
+          shipping_address_line2?: string | null
+          shipping_city?: string | null
+          shipping_country?: string | null
+          shipping_postal_code?: string | null
+          siret?: string | null
           slug?: string | null
           status?: string
           tags?: string[] | null
           updated_at?: string
+          vat_number?: string | null
+          website?: string | null
         }
         Update: {
+          bic?: string | null
           billing_address?: string | null
+          billing_address_line1?: string | null
+          billing_address_line2?: string | null
+          billing_city?: string | null
+          billing_country?: string | null
+          billing_postal_code?: string | null
           company_id?: string | null
           created_at?: string
           created_by?: string | null
+          iban?: string | null
           id?: string
+          legal_name?: string | null
           name?: string
           notes?: string | null
+          payment_terms_days?: number | null
           portal_user_id?: string | null
           primary_contact_email?: string | null
           primary_contact_phone?: string | null
           sector?: string | null
+          shipping_address_line1?: string | null
+          shipping_address_line2?: string | null
+          shipping_city?: string | null
+          shipping_country?: string | null
+          shipping_postal_code?: string | null
+          siret?: string | null
           slug?: string | null
           status?: string
           tags?: string[] | null
           updated_at?: string
+          vat_number?: string | null
+          website?: string | null
         }
         Relationships: [
           {
@@ -143,10 +262,12 @@ export type Database = {
         Row: {
           client_id: string | null
           company_id: string | null
+          contact_role: string | null
           created_at: string
           email: string | null
           full_name: string
           id: string
+          is_primary: boolean
           notes: string | null
           phone: string | null
           role_title: string | null
@@ -155,10 +276,12 @@ export type Database = {
         Insert: {
           client_id?: string | null
           company_id?: string | null
+          contact_role?: string | null
           created_at?: string
           email?: string | null
           full_name: string
           id?: string
+          is_primary?: boolean
           notes?: string | null
           phone?: string | null
           role_title?: string | null
@@ -167,10 +290,12 @@ export type Database = {
         Update: {
           client_id?: string | null
           company_id?: string | null
+          contact_role?: string | null
           created_at?: string
           email?: string | null
           full_name?: string
           id?: string
+          is_primary?: boolean
           notes?: string | null
           phone?: string | null
           role_title?: string | null
