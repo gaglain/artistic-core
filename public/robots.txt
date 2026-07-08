@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /portal
+Disallow: /auth
+Disallow: /dashboard
+Disallow: /crm
+Disallow: /projects
+Disallow: /tasks
+Disallow: /content
+Disallow: /finance
+Disallow: /resources
+Disallow: /meetings
+Disallow: /settings
