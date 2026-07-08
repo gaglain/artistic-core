@@ -114,6 +114,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: faviconUrl(brand) },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: faviconUrl(brand) },
     ],
     scripts: [organizationJsonLd(brand), webSiteJsonLd(brand)],
     };

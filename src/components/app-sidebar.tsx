@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/sidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "@tanstack/react-router";
+import { useSiteContent, pick } from "@/lib/use-site-content";
+import { imageUrl } from "@/lib/site-blocks";
 
 const workspace = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
@@ -49,6 +51,15 @@ export function AppSidebar() {
   const currentPath = useRouterState({ select: (r) => r.location.pathname });
   const navigate = useNavigate();
   const isActive = (path: string) => currentPath.startsWith(path);
+  const { data: content } = useSiteContent();
+  const brandName = pick(content, "global.brand", "name", "Studio OS");
+  const initial = pick(content, "global.brand", "initial", "S");
+  const logoRaw = pick(content, "global.brand", "logo_url", "");
+  const logoUrl = logoRaw
+    ? logoRaw.startsWith("http") || logoRaw.startsWith("/")
+      ? logoRaw
+      : imageUrl(logoRaw)
+    : "";
 
   async function handleSignOut() {
     await supabase.auth.signOut();
@@ -59,8 +70,14 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <Link to="/dashboard" className="flex items-center gap-2 px-2 py-2">
-          <span className="w-7 h-7 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-serif">S</span>
-          {!collapsed && <span className="font-serif text-lg">Studio OS</span>}
+          {logoUrl ? (
+            <img src={logoUrl} alt={brandName} className="w-7 h-7 rounded-full object-cover" />
+          ) : (
+            <span className="w-7 h-7 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-serif">
+              {initial}
+            </span>
+          )}
+          {!collapsed && <span className="font-serif text-lg truncate">{brandName}</span>}
         </Link>
       </SidebarHeader>
       <SidebarContent>
