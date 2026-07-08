@@ -11,6 +11,8 @@ import {
   Settings,
   LogOut,
   ExternalLink,
+  Inbox,
+  Palette,
 } from "lucide-react";
 import {
   Sidebar,
@@ -30,6 +32,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 const workspace = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Inbox", url: "/inbox", icon: Inbox },
   { title: "CRM", url: "/crm", icon: Users },
   { title: "Projets", url: "/projects", icon: FolderKanban },
   { title: "Tâches", url: "/tasks", icon: ListChecks },
@@ -37,6 +40,7 @@ const workspace = [
   { title: "Finance", url: "/finance", icon: Receipt },
   { title: "Ressources", url: "/resources", icon: Archive },
   { title: "Réunions", url: "/meetings", icon: Mic },
+  { title: "Site vitrine", url: "/site", icon: Palette },
 ];
 
 export function AppSidebar() {

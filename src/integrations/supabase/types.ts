@@ -478,6 +478,72 @@ export type Database = {
           },
         ]
       }
+      inbound_emails: {
+        Row: {
+          body_html: string | null
+          body_text: string | null
+          client_id: string | null
+          created_at: string
+          from_email: string
+          from_name: string | null
+          id: string
+          is_archived: boolean
+          is_read: boolean
+          project_id: string | null
+          received_at: string
+          subject: string | null
+          to_email: string | null
+          updated_at: string
+        }
+        Insert: {
+          body_html?: string | null
+          body_text?: string | null
+          client_id?: string | null
+          created_at?: string
+          from_email: string
+          from_name?: string | null
+          id?: string
+          is_archived?: boolean
+          is_read?: boolean
+          project_id?: string | null
+          received_at?: string
+          subject?: string | null
+          to_email?: string | null
+          updated_at?: string
+        }
+        Update: {
+          body_html?: string | null
+          body_text?: string | null
+          client_id?: string | null
+          created_at?: string
+          from_email?: string
+          from_name?: string | null
+          id?: string
+          is_archived?: boolean
+          is_read?: boolean
+          project_id?: string | null
+          received_at?: string
+          subject?: string | null
+          to_email?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbound_emails_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbound_emails_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoice_items: {
         Row: {
           description: string
