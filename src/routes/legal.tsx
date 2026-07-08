@@ -1,14 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/legal")({
-  head: () => ({
-    meta: [
-      { title: "Mentions légales — Studio OS" },
-      { name: "description", content: "Informations légales et politique de confidentialité." },
-      { name: "robots", content: "noindex" },
-    ],
+  loader: async ({ context }) => {
+    const [page, global, brand] = await Promise.all([
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("legal")).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+    ]);
+    return { seo: { page, global, brand } };
+  },
+  head: ({ loaderData }) => ({
+    meta: buildSeoMeta({
+      page: { robots: "noindex", ...(loaderData?.seo?.page ?? {}) },
+      global: loaderData?.seo?.global,
+      brand: loaderData?.seo?.brand,
+      fallback: {
+        title: "Mentions légales — Studio OS",
+        description: "Informations légales et politique de confidentialité.",
+      },
+    }),
   }),
   component: LegalPage,
 });
