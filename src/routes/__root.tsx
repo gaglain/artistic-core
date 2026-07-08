@@ -13,7 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
-import { globalBrandQueryOptions, globalSeoQueryOptions, faviconUrl, brandImageUrl } from "@/lib/seo-content";
+import { globalBrandQueryOptions, globalSeoQueryOptions, faviconUrl, brandImageUrl, organizationJsonLd, webSiteJsonLd } from "@/lib/seo-content";
 
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/inter/400.css";
@@ -115,6 +115,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", href: faviconUrl(brand) },
     ],
+    scripts: [organizationJsonLd(brand), webSiteJsonLd(brand)],
     };
   },
   shellComponent: RootShell,
