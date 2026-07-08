@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Globe } from "lucide-react";
+import { Plus, Globe, Pencil, Trash2 } from "lucide-react";
 import { useState, Suspense } from "react";
 import { toast } from "sonner";
 
@@ -65,6 +65,7 @@ function ProjectsBoard() {
   const { data: clients } = useSuspenseQuery(clientsListQuery);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -82,6 +83,31 @@ function ProjectsBoard() {
     if (error) return toast.error(error.message);
     toast.success("Projet créé.");
     setOpen(false);
+    qc.invalidateQueries({ queryKey: ["projects"] });
+  }
+
+  async function update(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return;
+    const form = new FormData(e.currentTarget);
+    const { error } = await supabase.from("projects").update({
+      title: String(form.get("title") ?? ""),
+      client_id: String(form.get("client_id") || "") || null,
+      activity_type: String(form.get("activity_type") || "") || null,
+      status: String(form.get("status") || "lead"),
+      brief: String(form.get("brief") || "") || null,
+    }).eq("id", editing.id);
+    if (error) return toast.error(error.message);
+    toast.success("Projet mis à jour.");
+    setEditing(null);
+    qc.invalidateQueries({ queryKey: ["projects"] });
+  }
+
+  async function remove(p: any) {
+    if (!confirm(`Supprimer le projet "${p.title}" ? Cette action est irréversible.`)) return;
+    const { error } = await supabase.from("projects").delete().eq("id", p.id);
+    if (error) return toast.error(error.message);
+    toast.success("Projet supprimé.");
     qc.invalidateQueries({ queryKey: ["projects"] });
   }
 
@@ -173,12 +199,54 @@ function ProjectsBoard() {
                       <Globe className="h-4 w-4 mr-1" /> Publier
                     </Button>
                   )}
+                  <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
+                    <Pencil className="h-4 w-4 mr-1" /> Modifier
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => remove(p)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
                 </div>
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle className="font-serif text-2xl">Modifier le projet</DialogTitle></DialogHeader>
+          {editing && (
+            <form onSubmit={update} className="space-y-4">
+              <div><Label>Titre</Label><Input name="title" defaultValue={editing.title} required /></div>
+              <div>
+                <Label>Client</Label>
+                <select name="client_id" defaultValue={editing.client_id ?? ""} className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                  <option value="">—</option>
+                  {clients.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <Label>Activité</Label>
+                <select name="activity_type" defaultValue={editing.activity_type ?? ""} className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                  <option value="">—</option>
+                  <option value="graphisme">Graphisme</option>
+                  <option value="marketing">Marketing</option>
+                  <option value="social">Community</option>
+                  <option value="booking">Booking</option>
+                </select>
+              </div>
+              <div>
+                <Label>Statut</Label>
+                <select name="status" defaultValue={editing.status} className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                  {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                </select>
+              </div>
+              <div><Label>Brief</Label><Textarea name="brief" rows={4} defaultValue={editing.brief ?? ""} /></div>
+              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
