@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Suspense } from "react";
-import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 const servicesQuery = queryOptions({
   queryKey: ["public-services"],
@@ -18,22 +18,35 @@ export const Route = createFileRoute("/services")({
   loader: async ({ context }) => {
     const [_, page, global, brand] = await Promise.all([
       context.queryClient.ensureQueryData(servicesQuery),
-      context.queryClient.ensureQueryData(pageSeoQueryOptions("services")).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("services")).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({} as BrandData)),
     ]);
     return { seo: { page, global, brand } };
   },
   head: ({ loaderData }) => ({
-    meta: buildSeoMeta({
-      page: loaderData?.seo?.page ?? {},
-      global: loaderData?.seo?.global,
-      brand: loaderData?.seo?.brand,
-      fallback: {
-        title: "Services — Studio OS",
-        description: "Graphisme, direction marketing, community management, booking.",
-      },
-    }),
+    meta: [
+      ...buildSeoMeta({
+        page: loaderData?.seo?.page ?? {},
+        global: loaderData?.seo?.global,
+        brand: loaderData?.seo?.brand,
+        fallback: {
+          title: "Services — Studio OS",
+          description: "Graphisme, direction marketing, community management, booking.",
+        },
+      }),
+      { property: "og:url", content: "/services" },
+    ],
+    links: [{ rel: "canonical", href: "/services" }],
+    scripts: [
+      webPageJsonLd({
+        type: "CollectionPage",
+        name: loaderData?.seo?.page?.title ?? "Services",
+        description: loaderData?.seo?.page?.description,
+        path: "/services",
+        image: loaderData?.seo?.page?.og_image ?? loaderData?.seo?.global?.og_image,
+      }),
+    ],
   }),
   component: ServicesPage,
 });
