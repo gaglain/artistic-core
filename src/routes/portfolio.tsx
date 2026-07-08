@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { Suspense } from "react";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
 
 const listPortfolio = createServerFn({ method: "GET" }).handler(async () => {
   const supabase = createClient<Database>(
@@ -27,14 +28,26 @@ const portfolioQuery = queryOptions({
 });
 
 export const Route = createFileRoute("/portfolio")({
-  head: () => ({
-    meta: [
-      { title: "Portfolio — Studio OS" },
-      { name: "description", content: "Une sélection de projets récents : identités visuelles, campagnes, contenus sociaux et tournées." },
-      { property: "og:title", content: "Portfolio — Studio OS" },
-    ],
+  loader: async ({ context }) => {
+    const [_, page, global, brand] = await Promise.all([
+      context.queryClient.ensureQueryData(portfolioQuery),
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("portfolio")).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+    ]);
+    return { seo: { page, global, brand } };
+  },
+  head: ({ loaderData }) => ({
+    meta: buildSeoMeta({
+      page: loaderData?.seo?.page ?? {},
+      global: loaderData?.seo?.global,
+      brand: loaderData?.seo?.brand,
+      fallback: {
+        title: "Portfolio — Studio OS",
+        description: "Une sélection de projets récents : identités, campagnes, contenus, tournées.",
+      },
+    }),
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(portfolioQuery),
   component: PortfolioPage,
 });
 
