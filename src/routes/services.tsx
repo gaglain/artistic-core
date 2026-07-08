@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Suspense } from "react";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions } from "@/lib/seo-content";
 
 const servicesQuery = queryOptions({
   queryKey: ["public-services"],
@@ -14,14 +15,26 @@ const servicesQuery = queryOptions({
 });
 
 export const Route = createFileRoute("/services")({
-  head: () => ({
-    meta: [
-      { title: "Services — Studio OS" },
-      { name: "description", content: "Graphisme, direction marketing, community management, booking. Ce que je peux orchestrer pour votre marque ou votre projet musical." },
-      { property: "og:title", content: "Services — Studio OS" },
-    ],
+  loader: async ({ context }) => {
+    const [_, page, global, brand] = await Promise.all([
+      context.queryClient.ensureQueryData(servicesQuery),
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("services")).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+    ]);
+    return { seo: { page, global, brand } };
+  },
+  head: ({ loaderData }) => ({
+    meta: buildSeoMeta({
+      page: loaderData?.seo?.page ?? {},
+      global: loaderData?.seo?.global,
+      brand: loaderData?.seo?.brand,
+      fallback: {
+        title: "Services — Studio OS",
+        description: "Graphisme, direction marketing, community management, booking.",
+      },
+    }),
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(servicesQuery),
   component: ServicesPage,
 });
 
