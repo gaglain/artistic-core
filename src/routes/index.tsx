@@ -9,14 +9,14 @@ import { Button } from "@/components/ui/button";
 import { useSiteContent, pick } from "@/lib/use-site-content";
 import { SiteBlocks } from "@/components/site-block-renderer";
 import type { Section } from "@/lib/site-blocks";
-import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd } from "@/lib/seo-content";
+import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/")({
   loader: async ({ context }) => {
     const [page, global, brand] = await Promise.all([
-      context.queryClient.ensureQueryData(pageSeoQueryOptions("home")).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({})),
-      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({})),
+      context.queryClient.ensureQueryData(pageSeoQueryOptions("home")).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalSeoQueryOptions()).catch(() => ({} as SeoData)),
+      context.queryClient.ensureQueryData(globalBrandQueryOptions()).catch(() => ({} as BrandData)),
     ]);
     return { seo: { page, global, brand } };
   },
