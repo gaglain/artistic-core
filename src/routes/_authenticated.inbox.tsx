@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Plus, Mail, Archive, MailOpen } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { replyInboundEmail } from "@/lib/mail.functions";
 
 const inboxQuery = queryOptions({
   queryKey: ["inbound-emails"],
@@ -51,6 +53,24 @@ function InboxList() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<any>(null);
+  const [replyText, setReplyText] = useState("");
+  const [sending, setSending] = useState(false);
+  const doReply = useServerFn(replyInboundEmail);
+
+  async function sendReply() {
+    if (!selected || !replyText.trim()) return;
+    setSending(true);
+    try {
+      await doReply({ data: { inboundId: selected.id, message: replyText } });
+      toast.success("Réponse envoyée.");
+      setReplyText("");
+      setSelected(null);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Envoi impossible.");
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -145,9 +165,26 @@ function InboxList() {
                   De <span className="text-foreground">{selected.from_name || selected.from_email}</span> · {new Date(selected.received_at).toLocaleString("fr-FR")}
                 </div>
                 <div className="whitespace-pre-wrap text-sm border-t border-border/60 pt-4">{selected.body_text || "(aucun contenu texte)"}</div>
-                <div className="flex justify-end pt-2">
+                <div className="border-t border-border/60 pt-4 space-y-2">
+                  <Label className="text-xs uppercase tracking-widest text-muted-foreground">Répondre</Label>
+                  <Textarea
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    rows={5}
+                    placeholder={`Bonjour ${selected.from_name || ""},`}
+                  />
+                </div>
+                <div className="flex justify-between pt-2">
                   <Button variant="outline" size="sm" onClick={() => archive(selected.id)}>
                     <Archive className="h-4 w-4 mr-1" /> Archiver
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={sending || !replyText.trim()}
+                    onClick={sendReply}
+                    className="bg-accent hover:bg-accent/90 text-accent-foreground"
+                  >
+                    {sending ? "Envoi…" : "Envoyer la réponse"}
                   </Button>
                 </div>
               </div>

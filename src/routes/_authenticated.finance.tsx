@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Plus, Download } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { sendInvoiceEmail, markInvoicePaid } from "@/lib/mail.functions";
 
 const invoicesQuery = queryOptions({
   queryKey: ["invoices"],
@@ -95,6 +97,34 @@ function InvoicesTab() {
   const { data: clients } = useSuspenseQuery(clientsListQuery);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const doSend = useServerFn(sendInvoiceEmail);
+  const doPaid = useServerFn(markInvoicePaid);
+
+  async function sendToClient(id: string) {
+    setBusy(id);
+    try {
+      await doSend({ data: { invoiceId: id } });
+      toast.success("Email envoyé au client.");
+      qc.invalidateQueries({ queryKey: ["invoices"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Envoi impossible.");
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function markPaid(id: string) {
+    setBusy(id);
+    try {
+      await doPaid({ data: { invoiceId: id } });
+      toast.success("Marquée payée. Équipe notifiée.");
+      qc.invalidateQueries({ queryKey: ["invoices"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Action impossible.");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -178,6 +208,7 @@ function InvoicesTab() {
                 <th className="text-left px-4 py-3">Statut</th>
                 <th className="text-left px-4 py-3">Émission</th>
                 <th className="text-right px-4 py-3">Total</th>
+                <th className="text-right px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -189,6 +220,26 @@ function InvoicesTab() {
                   <td className="px-4 py-3"><Badge variant="secondary">{STATUS_LABEL[i.status] ?? i.status}</Badge></td>
                   <td className="px-4 py-3 text-muted-foreground">{new Date(i.issue_date).toLocaleDateString("fr-FR")}</td>
                   <td className="px-4 py-3 text-right font-medium">{euros(Number(i.total))}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy === i.id || !i.client_id}
+                      onClick={() => sendToClient(i.id)}
+                    >
+                      Envoyer
+                    </Button>
+                    {i.status !== "paid" && i.kind !== "quote" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy === i.id}
+                        onClick={() => markPaid(i.id)}
+                      >
+                        Payée
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

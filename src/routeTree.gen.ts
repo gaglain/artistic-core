@@ -35,6 +35,7 @@ import { Route as AuthenticatedContentRouteImport } from './routes/_authenticate
 import { Route as ApiPublicNotifyNewLeadRouteImport } from './routes/api/public/notify-new-lead'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated.clients.$id'
 import { Route as ApiPublicSiteImageSplatRouteImport } from './routes/api/public/site-image.$'
+import { Route as ApiPublicHooksInvoiceRemindersRouteImport } from './routes/api/public/hooks/invoice-reminders'
 import { Route as ApiPublicFirebaseConfigJsonRouteImport } from './routes/api/public/firebase-config.json'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -167,6 +168,12 @@ const ApiPublicSiteImageSplatRoute = ApiPublicSiteImageSplatRouteImport.update({
   path: '/api/public/site-image/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksInvoiceRemindersRoute =
+  ApiPublicHooksInvoiceRemindersRouteImport.update({
+    id: '/api/public/hooks/invoice-reminders',
+    path: '/api/public/hooks/invoice-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicFirebaseConfigJsonRoute =
   ApiPublicFirebaseConfigJsonRouteImport.update({
     id: '/api/public/firebase-config/json',
@@ -200,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
+  '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRoutesByTo {
@@ -228,6 +236,7 @@ export interface FileRoutesByTo {
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
+  '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRoutesById {
@@ -258,6 +267,7 @@ export interface FileRoutesById {
   '/_authenticated/clients/$id': typeof AuthenticatedClientsIdRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
+  '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRouteTypes {
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/clients/$id'
     | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
+    | '/api/public/hooks/invoice-reminders'
     | '/api/public/site-image/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/clients/$id'
     | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
+    | '/api/public/hooks/invoice-reminders'
     | '/api/public/site-image/$'
   id:
     | '__root__'
@@ -345,6 +357,7 @@ export interface FileRouteTypes {
     | '/_authenticated/clients/$id'
     | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
+    | '/api/public/hooks/invoice-reminders'
     | '/api/public/site-image/$'
   fileRoutesById: FileRoutesById
 }
@@ -361,6 +374,7 @@ export interface RootRouteChildren {
   PortalClientIdRoute: typeof PortalClientIdRoute
   ApiPublicNotifyNewLeadRoute: typeof ApiPublicNotifyNewLeadRoute
   ApiPublicFirebaseConfigJsonRoute: typeof ApiPublicFirebaseConfigJsonRoute
+  ApiPublicHooksInvoiceRemindersRoute: typeof ApiPublicHooksInvoiceRemindersRoute
   ApiPublicSiteImageSplatRoute: typeof ApiPublicSiteImageSplatRoute
 }
 
@@ -548,6 +562,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSiteImageSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/invoice-reminders': {
+      id: '/api/public/hooks/invoice-reminders'
+      path: '/api/public/hooks/invoice-reminders'
+      fullPath: '/api/public/hooks/invoice-reminders'
+      preLoaderRoute: typeof ApiPublicHooksInvoiceRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/firebase-config/json': {
       id: '/api/public/firebase-config/json'
       path: '/api/public/firebase-config/json'
@@ -619,6 +640,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortalClientIdRoute: PortalClientIdRoute,
   ApiPublicNotifyNewLeadRoute: ApiPublicNotifyNewLeadRoute,
   ApiPublicFirebaseConfigJsonRoute: ApiPublicFirebaseConfigJsonRoute,
+  ApiPublicHooksInvoiceRemindersRoute: ApiPublicHooksInvoiceRemindersRoute,
   ApiPublicSiteImageSplatRoute: ApiPublicSiteImageSplatRoute,
 }
 export const routeTree = rootRouteImport

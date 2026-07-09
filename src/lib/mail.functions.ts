@@ -32,3 +32,160 @@ export const sendTestEmail = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
+const euros = (n: number) =>
+  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(n);
+
+async function assertStaff(context: any) {
+  const { data: isStaff } = await context.supabase.rpc("is_staff", {
+    _user_id: context.userId,
+  });
+  if (!isStaff) throw new Error("Réservé à l'équipe.");
+}
+
+// ─── Envoi facture / devis au client ────────────────────────────────────────
+export const sendInvoiceEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ invoiceId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
+    const { data: inv, error } = await context.supabase
+      .from("invoices")
+      .select("id, number, kind, status, total, currency, due_date, client:clients(name, primary_contact_email)")
+      .eq("id", data.invoiceId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!inv) throw new Error("Facture introuvable.");
+    const client = (inv as any).client;
+    const to = client?.primary_contact_email;
+    if (!to) throw new Error("Le client n'a pas d'email principal.");
+
+    const label = inv.kind === "quote" ? "Devis" : inv.kind === "deposit" ? "Acompte" : "Facture";
+    const due = inv.due_date ? new Date(inv.due_date).toLocaleDateString("fr-FR") : "—";
+
+    const { sendMail } = await import("@/lib/mailer.server");
+    await sendMail({
+      to,
+      subject: `${label} ${inv.number} — Studio Gaglain`,
+      replyTo: "laurent@gaglain.fr",
+      html: `
+        <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111">
+          <h2 style="font-weight:500;margin:0 0 16px">Bonjour ${client?.name ?? ""},</h2>
+          <p>Voici votre ${label.toLowerCase()} <strong>${inv.number}</strong>.</p>
+          <table style="border-collapse:collapse;margin:16px 0;font-size:14px">
+            <tr><td style="padding:6px 12px 6px 0;color:#666">Type</td><td>${label}</td></tr>
+            <tr><td style="padding:6px 12px 6px 0;color:#666">Numéro</td><td>${inv.number}</td></tr>
+            <tr><td style="padding:6px 12px 6px 0;color:#666">Montant</td><td><strong>${euros(Number(inv.total))}</strong></td></tr>
+            <tr><td style="padding:6px 12px 6px 0;color:#666">Échéance</td><td>${due}</td></tr>
+          </table>
+          <p style="font-size:13px;color:#666">Répondez simplement à cet email pour toute question.</p>
+          <p style="margin-top:24px">— Laurent, Studio Gaglain</p>
+        </div>
+      `,
+    });
+
+    if (inv.status === "draft") {
+      await context.supabase.from("invoices").update({ status: "sent" }).eq("id", inv.id);
+    }
+    return { ok: true };
+  });
+
+// ─── Marquer une facture payée + notifier les admins ────────────────────────
+export const markInvoicePaid = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ invoiceId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
+    const { data: inv, error } = await context.supabase
+      .from("invoices")
+      .update({ status: "paid", paid_at: new Date().toISOString() })
+      .eq("id", data.invoiceId)
+      .select("number, total, client:clients(name)")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!inv) throw new Error("Facture introuvable.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: admins } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    const adminIds = (admins ?? []).map((a: any) => a.user_id);
+    if (adminIds.length > 0) {
+      const { data: profiles } = await supabaseAdmin
+        .from("profiles")
+        .select("email")
+        .in("id", adminIds);
+      const emails = (profiles ?? []).map((p: any) => p.email).filter(Boolean);
+      if (emails.length > 0) {
+        try {
+          const { sendMail } = await import("@/lib/mailer.server");
+          await sendMail({
+            to: emails,
+            subject: `Paiement reçu : ${inv.number}`,
+            html: `
+              <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111">
+                <h2 style="font-weight:500;margin:0 0 12px">Paiement encaissé 💰</h2>
+                <p><strong>${inv.number}</strong> · ${(inv as any).client?.name ?? "—"}</p>
+                <p style="font-size:20px"><strong>${euros(Number(inv.total))}</strong></p>
+              </div>
+            `,
+          });
+        } catch (e) {
+          console.error("Admin paid notif failed:", e);
+        }
+      }
+    }
+    return { ok: true };
+  });
+
+// ─── Réponse depuis l'inbox ─────────────────────────────────────────────────
+export const replyInboundEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        inboundId: z.string().uuid(),
+        message: z.string().trim().min(1).max(10000),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
+    const { data: mail, error } = await context.supabase
+      .from("inbound_emails")
+      .select("from_email, from_name, subject, body_text")
+      .eq("id", data.inboundId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!mail) throw new Error("Email introuvable.");
+
+    const subject = mail.subject?.startsWith("Re:")
+      ? mail.subject
+      : `Re: ${mail.subject ?? "(sans sujet)"}`;
+    const quoted = (mail.body_text ?? "")
+      .split("\n")
+      .map((l) => `> ${l}`)
+      .join("\n");
+    const safeMsg = data.message.replace(/[<>]/g, "");
+
+    const { sendMail } = await import("@/lib/mailer.server");
+    await sendMail({
+      to: mail.from_email,
+      subject,
+      replyTo: "laurent@gaglain.fr",
+      html: `
+        <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111">
+          <div style="white-space:pre-wrap">${safeMsg}</div>
+          <p style="margin-top:24px">— Laurent, Studio Gaglain</p>
+          <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
+          <div style="color:#888;font-size:12px;white-space:pre-wrap">Le ${mail.from_name || mail.from_email} a écrit :\n${quoted}</div>
+        </div>
+      `,
+    });
+    return { ok: true };
+  });
