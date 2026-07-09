@@ -347,7 +347,23 @@ function InboxList() {
                   {selected.body_text || "(aucun contenu texte)"}
                 </div>
                 <div className="border-t border-border/60 pt-4 space-y-2">
-                  <Label className="text-xs uppercase tracking-widest text-muted-foreground">Répondre</Label>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <Label className="text-xs uppercase tracking-widest text-muted-foreground">Répondre</Label>
+                    {templates.length > 0 && (
+                      <select
+                        onChange={(e) => { applyTemplate(e.target.value); e.currentTarget.value = ""; }}
+                        defaultValue=""
+                        className="text-xs h-7 rounded-md border border-input bg-transparent px-2"
+                      >
+                        <option value="">Insérer un modèle…</option>
+                        {templates.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}{t.category ? ` · ${t.category}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                   <RichTextEditor
                     value={replyHtml}
                     onChange={setReplyHtml}
