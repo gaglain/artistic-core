@@ -9,11 +9,13 @@ export const sendTestEmail = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     // Admin only
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (!isAdmin) throw new Error("Réservé aux administrateurs.");
+    const { data: adminRow } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!adminRow) throw new Error("Réservé aux administrateurs.");
 
     const { sendMail } = await import("@/lib/mailer.server");
     await sendMail({
@@ -37,10 +39,13 @@ const euros = (n: number) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(n);
 
 async function assertStaff(context: any) {
-  const { data: isStaff } = await context.supabase.rpc("is_staff", {
-    _user_id: context.userId,
-  });
-  if (!isStaff) throw new Error("Réservé à l'équipe.");
+  const { data: rows } = await context.supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", context.userId)
+    .in("role", ["admin", "collaborator", "accountant"])
+    .limit(1);
+  if (!rows || rows.length === 0) throw new Error("Réservé à l'équipe.");
 }
 
 // ─── Envoi facture / devis au client ────────────────────────────────────────
