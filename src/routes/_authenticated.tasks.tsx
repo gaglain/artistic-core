@@ -93,6 +93,9 @@ function TasksModule() {
   const [fStatus, setFStatus] = useState<string>("open");
   const [fDue, setFDue] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("created_desc");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const filtered = useMemo(() => {
     const now = new Date();
