@@ -63,7 +63,7 @@ if (emails.length > 0) {
   });
   const body = await res.text();
   console.log(`ingest status=${res.status} body=${body}`);
-  ingestOk = res.ok;
+  ingestOk = res.ok && res.status !== 207;
 }
 
 if (ingestOk && uids.length > 0) {
