@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PageSections } from "@/components/page-sections";
 import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/legal")({
@@ -34,6 +35,7 @@ function LegalPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
+      <PageSections page="legal" />
       <main className="container-studio py-20 max-w-3xl prose prose-neutral">
         <h1 className="font-serif text-4xl mb-6">Mentions légales</h1>
         <p className="text-muted-foreground">Studio OS — freelance indépendant. Coordonnées, SIRET, hébergement à compléter avant publication.</p>
