@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Trash2, Clock, Timer, ArrowUp, ArrowDown } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { NotionImportDialog } from "@/components/notion-import-dialog";
 
 const tasksQuery = queryOptions({
   queryKey: ["tasks"],
@@ -352,6 +353,7 @@ function TasksModule() {
               </form>
             </DialogContent>
           </Dialog>
+          <div className="ml-2"><NotionImportDialog projects={projects as any} /></div>
         </div>
 
         <TabsContent value="list">
