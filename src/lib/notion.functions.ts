@@ -177,6 +177,25 @@ async function blocksToHtml(blocks: any[], depth = 0): Promise<string> {
       case "divider":
         parts.push(`<hr/>`);
         break;
+      case "table": {
+        const hasHeader = Boolean(data.has_column_header);
+        const kids = b.has_children ? await fetchAllChildren(b.id, depth + 1) : [];
+        const rowsHtml: string[] = [];
+        let headHtml = "";
+        kids.forEach((row: any, idx: number) => {
+          if (row?.type !== "table_row") return;
+          const cells: any[][] = row.table_row?.cells ?? [];
+          const tag = hasHeader && idx === 0 ? "th" : "td";
+          const cellsHtml = cells.map((c) => `<${tag}>${richToHtml(c)}</${tag}>`).join("");
+          if (hasHeader && idx === 0) headHtml = `<tr>${cellsHtml}</tr>`;
+          else rowsHtml.push(`<tr>${cellsHtml}</tr>`);
+        });
+        const thead = headHtml ? `<thead>${headHtml}</thead>` : "";
+        parts.push(`<table>${thead}<tbody>${rowsHtml.join("")}</tbody></table>`);
+        // children already consumed
+        childrenHtml = "";
+        break;
+      }
       case "toggle":
         parts.push(`<p>${rt}</p>${childrenHtml}`);
         break;

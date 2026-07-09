@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, Strikethrough,
-  CheckSquare, Heading1, Heading2, Heading3, Type, Quote, Minus, Code2, Image as ImageIcon,
+  CheckSquare, Heading1, Heading2, Heading3, Type, Quote, Minus, Code2, Image as ImageIcon, Table as TableIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -44,7 +44,17 @@ const SLASH_ITEMS: SlashItem[] = [
     run: ({ insertHTML }) => insertHTML("<pre><code>&nbsp;</code></pre><p><br/></p>") },
   { key: "image", label: "Image", hint: "Depuis votre appareil", keywords: "image photo picture img", icon: ImageIcon,
     run: ({ pickImage }) => pickImage() },
+  { key: "table", label: "Tableau", hint: "Insérer un tableau", keywords: "table tableau tableur grid", icon: TableIcon,
+    run: ({ insertHTML }) => insertHTML(buildTableHTML(3, 3)) },
 ];
+
+function buildTableHTML(rows: number, cols: number): string {
+  const head = `<tr>${Array.from({ length: cols }, (_, i) => `<th>Col ${i + 1}</th>`).join("")}</tr>`;
+  const body = Array.from({ length: rows }, () =>
+    `<tr>${Array.from({ length: cols }, () => `<td><br/></td>`).join("")}</tr>`
+  ).join("");
+  return `<table><thead>${head}</thead><tbody>${body}</tbody></table><p><br/></p>`;
+}
 
 export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -229,6 +239,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("insertUnorderedList")} aria-label="Liste"><List className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("insertOrderedList")} aria-label="Liste numérotée"><ListOrdered className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={insertTodo} aria-label="Case à cocher"><CheckSquare className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("insertHTML", buildTableHTML(3, 3))} aria-label="Tableau"><TableIcon className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={pickImage} aria-label="Image"><ImageIcon className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={addLink} aria-label="Lien"><Link2 className="h-4 w-4" /></Button>
         <span className="mx-1 h-5 w-px bg-border" />
@@ -246,7 +257,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
         onPaste={onPaste}
         onClick={onClick}
         data-placeholder={placeholder}
-        className="prose prose-sm max-w-none px-3 py-2 text-sm focus:outline-none [&_a]:text-accent [&_a]:underline [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_p[data-todo]]:flex [&_p[data-todo]]:items-start [&_p[data-todo]]:gap-2 [&_p[data-todo]>input]:mt-1 [&_p[data-todo]>input:checked+span]:line-through [&_p[data-todo]>input:checked+span]:text-muted-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_img]:rounded-md [&_img]:max-w-full [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_pre]:bg-secondary [&_pre]:rounded-md [&_pre]:p-2 [&_pre]:text-xs [&_hr]:my-2"
+        className="prose prose-sm max-w-none px-3 py-2 text-sm focus:outline-none [&_a]:text-accent [&_a]:underline [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_p[data-todo]]:flex [&_p[data-todo]]:items-start [&_p[data-todo]]:gap-2 [&_p[data-todo]>input]:mt-1 [&_p[data-todo]>input:checked+span]:line-through [&_p[data-todo]>input:checked+span]:text-muted-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_img]:rounded-md [&_img]:max-w-full [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_pre]:bg-secondary [&_pre]:rounded-md [&_pre]:p-2 [&_pre]:text-xs [&_hr]:my-2 [&_table]:w-full [&_table]:border-collapse [&_table]:my-2 [&_th]:border [&_th]:border-border [&_th]:bg-secondary [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-medium [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_td]:align-top"
         style={{ minHeight }}
       />
       {slashOpen && items.length > 0 && (
