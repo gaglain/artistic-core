@@ -121,7 +121,8 @@ function InvoicesTab() {
   const { data } = useSuspenseQuery(invoicesQuery);
   const { data: clients } = useSuspenseQuery(clientsListQuery);
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
   const [busy, setBusy] = useState<string | null>(null);
   const doSend = useServerFn(sendInvoiceEmail);
   const doPaid = useServerFn(markInvoicePaid);
@@ -151,24 +152,43 @@ function InvoicesTab() {
     }
   }
 
-  async function create(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const total = Number(form.get("total") || 0);
-    const number = `${form.get("kind") === "quote" ? "D" : "F"}-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    const { error } = await supabase.from("invoices").insert({
-      number,
-      kind: String(form.get("kind") || "invoice"),
-      client_id: String(form.get("client_id") || "") || null,
-      status: "draft",
-      subtotal: total,
-      total,
-      due_date: form.get("due_date") ? String(form.get("due_date")) : null,
-    });
+  async function changeStatus(id: string, status: string) {
+    const { error } = await supabase.from("invoices").update({ status }).eq("id", id);
     if (error) return toast.error(error.message);
-    toast.success("Créé.");
-    setOpen(false);
+    toast.success("Statut mis à jour.");
     qc.invalidateQueries({ queryKey: ["invoices"] });
+  }
+
+  async function convertToInvoice(quote: any) {
+    setBusy(quote.id);
+    try {
+      const number = `F-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const { data: inv, error } = await supabase.from("invoices").insert({
+        number,
+        kind: "invoice",
+        client_id: quote.client_id,
+        project_id: quote.project_id,
+        status: "to_send",
+        subtotal: quote.subtotal,
+        tax_rate: quote.tax_rate,
+        tax_amount: quote.tax_amount,
+        total: quote.total,
+        currency: quote.currency,
+        notes: quote.notes,
+      }).select("id").single();
+      if (error) throw error;
+      // Copy items
+      const { data: items } = await supabase.from("invoice_items").select("description,quantity,unit_price,total,position").eq("invoice_id", quote.id);
+      if (items && items.length > 0) {
+        await supabase.from("invoice_items").insert(items.map((it: any) => ({ ...it, invoice_id: inv.id })));
+      }
+      toast.success("Facture créée depuis le devis.");
+      qc.invalidateQueries({ queryKey: ["invoices"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Impossible.");
+    } finally {
+      setBusy(null);
+    }
   }
 
   function exportCsv() {
@@ -189,36 +209,8 @@ function InvoicesTab() {
     <div className="space-y-4">
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" onClick={exportCsv}><Download className="h-4 w-4 mr-1" /> Export Indy (CSV)</Button>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground"><Plus className="h-4 w-4 mr-1" /> Nouveau</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle className="font-serif text-2xl">Devis ou facture</DialogTitle></DialogHeader>
-            <form onSubmit={create} className="space-y-4">
-              <div>
-                <Label>Type</Label>
-                <select name="kind" defaultValue="invoice" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
-                  <option value="quote">Devis</option>
-                  <option value="invoice">Facture</option>
-                  <option value="deposit">Acompte</option>
-                </select>
-              </div>
-              <div>
-                <Label>Client</Label>
-                <select name="client_id" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
-                  <option value="">—</option>
-                  {clients.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><Label>Montant HT</Label><Input name="total" type="number" step="0.01" required /></div>
-                <div><Label>Échéance</Label><Input name="due_date" type="date" /></div>
-              </div>
-              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">Créer</Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <Button size="sm" variant="outline" onClick={() => setCreating("quote")}><Plus className="h-4 w-4 mr-1" /> Devis</Button>
+        <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground" onClick={() => setCreating("invoice")}><Plus className="h-4 w-4 mr-1" /> Facture</Button>
       </div>
       {data.length === 0 ? (
         <div className="p-12 text-center border border-dashed rounded-lg text-muted-foreground">Aucune facture pour l'instant.</div>
@@ -239,30 +231,34 @@ function InvoicesTab() {
             <tbody className="divide-y divide-border/60">
               {data.map((i: any) => (
                 <tr key={i.id} className="hover:bg-secondary/30">
-                  <td className="px-4 py-3 font-mono text-xs">{i.number}</td>
-                  <td className="px-4 py-3">{i.kind}</td>
+                  <td className="px-4 py-3 font-mono text-xs">
+                    <button className="hover:underline" onClick={() => setEditing(i)}>{i.number}</button>
+                  </td>
+                  <td className="px-4 py-3 capitalize">{i.kind === "quote" ? "Devis" : i.kind === "deposit" ? "Acompte" : "Facture"}</td>
                   <td className="px-4 py-3">{i.client?.name ?? "—"}</td>
-                  <td className="px-4 py-3"><Badge variant="secondary">{STATUS_LABEL[i.status] ?? i.status}</Badge></td>
+                  <td className="px-4 py-3">
+                    <select
+                      value={i.status}
+                      onChange={(e) => changeStatus(i.id, e.target.value)}
+                      className={`text-xs rounded-md px-2 py-1 border-0 ${STATUS_TONE[i.status] ?? "bg-muted"}`}
+                    >
+                      {(i.kind === "quote" ? QUOTE_STATUSES : INVOICE_STATUSES).map((s) => (
+                        <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+                      ))}
+                    </select>
+                  </td>
                   <td className="px-4 py-3 text-muted-foreground">{new Date(i.issue_date).toLocaleDateString("fr-FR")}</td>
                   <td className="px-4 py-3 text-right font-medium">{euros(Number(i.total))}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy === i.id || !i.client_id}
-                      onClick={() => sendToClient(i.id)}
-                    >
-                      Envoyer
-                    </Button>
-                    {i.status !== "paid" && i.kind !== "quote" && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy === i.id}
-                        onClick={() => markPaid(i.id)}
-                      >
-                        Payée
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(i)} title="Détails"><FileText className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" disabled={busy === i.id || !i.client_id} onClick={() => sendToClient(i.id)}>Envoyer</Button>
+                    {i.kind === "quote" && i.status === "accepted" && (
+                      <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => convertToInvoice(i)} title="Convertir en facture">
+                        <ArrowRightCircle className="h-4 w-4 mr-1" /> En facture
                       </Button>
+                    )}
+                    {i.status !== "paid" && i.kind !== "quote" && (
+                      <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => markPaid(i.id)}>Payée</Button>
                     )}
                   </td>
                 </tr>
@@ -270,6 +266,22 @@ function InvoicesTab() {
             </tbody>
           </table>
         </div>
+      )}
+      {creating && (
+        <InvoiceEditor
+          kind={creating}
+          clients={clients}
+          onClose={() => setCreating(null)}
+          onSaved={() => { setCreating(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
+        />
+      )}
+      {editing && (
+        <InvoiceEditor
+          invoice={editing}
+          clients={clients}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
+        />
       )}
     </div>
   );
