@@ -68,6 +68,7 @@ function SitePage() {
           <TabsTrigger value="nav">Menu</TabsTrigger>
           <TabsTrigger value="seo">SEO</TabsTrigger>
           <TabsTrigger value="sections">Sections</TabsTrigger>
+          <TabsTrigger value="portfolio">Portfolio</TabsTrigger>
           <TabsTrigger value="footer">Pied de page</TabsTrigger>
         </TabsList>
         <TabsContent value="general" className="mt-6">
@@ -81,6 +82,9 @@ function SitePage() {
         </TabsContent>
         <TabsContent value="sections" className="mt-6">
           <Suspense fallback={null}><Builder /></Suspense>
+        </TabsContent>
+        <TabsContent value="portfolio" className="mt-6">
+          <PortfolioManager />
         </TabsContent>
         <TabsContent value="footer" className="mt-6">
           <FooterSettings />
