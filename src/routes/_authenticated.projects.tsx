@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Plus, Globe, Pencil, Trash2 } from "lucide-react";
 import { useState, Suspense } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyValidation } from "@/lib/push.functions";
 
 const STATUSES = [
   { key: "lead", label: "Lead" },
@@ -66,39 +68,50 @@ function ProjectsBoard() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
+  const notify = useServerFn(notifyValidation);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const title = String(form.get("title") ?? "");
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
+    const status = String(form.get("status") || "lead");
     const { error } = await supabase.from("projects").insert({
       title,
       slug,
       client_id: String(form.get("client_id") || "") || null,
       activity_type: String(form.get("activity_type") || "") || null,
-      status: String(form.get("status") || "lead"),
+      status,
       brief: String(form.get("brief") || "") || null,
     });
     if (error) return toast.error(error.message);
     toast.success("Projet créé.");
     setOpen(false);
     qc.invalidateQueries({ queryKey: ["projects"] });
+    if (status === "in_review") {
+      notify({ data: { title: `Validation demandée : ${title}`, body: "Un projet attend votre validation.", link: "/projects" } }).catch(() => {});
+    }
   }
 
   async function update(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editing) return;
     const form = new FormData(e.currentTarget);
+    const nextStatus = String(form.get("status") || "lead");
+    const wasInReview = editing.status === "in_review";
     const { error } = await supabase.from("projects").update({
       title: String(form.get("title") ?? ""),
       client_id: String(form.get("client_id") || "") || null,
       activity_type: String(form.get("activity_type") || "") || null,
-      status: String(form.get("status") || "lead"),
+      status: nextStatus,
       brief: String(form.get("brief") || "") || null,
     }).eq("id", editing.id);
     if (error) return toast.error(error.message);
     toast.success("Projet mis à jour.");
+    if (nextStatus === "in_review" && !wasInReview) {
+      const t = String(form.get("title") ?? editing.title);
+      notify({ data: { title: `Validation demandée : ${t}`, body: "Un projet attend votre validation.", link: "/projects" } }).catch(() => {});
+    }
     setEditing(null);
     qc.invalidateQueries({ queryKey: ["projects"] });
   }
