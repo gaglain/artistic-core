@@ -441,7 +441,15 @@ function TasksModule() {
         </div>
 
         <TabsContent value="list">
-          <ListView tasks={filtered} onOpen={setDetailTask} onToggle={toggle} />
+          <ListView
+            tasks={filtered}
+            onOpen={setDetailTask}
+            onToggle={toggle}
+            selected={selected}
+            onToggleSelect={toggleOne}
+            allSelected={allVisibleSelected}
+            onToggleAll={toggleAllVisible}
+          />
         </TabsContent>
         <TabsContent value="kanban">
           <KanbanView tasks={filtered} onOpen={setDetailTask} onSetStatus={setStatus} />
