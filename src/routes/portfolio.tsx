@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PageSections } from "@/components/page-sections";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
@@ -68,6 +69,7 @@ function PortfolioPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
+      <PageSections page="portfolio" />
       <main className="container-studio py-20">
         <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Portfolio</p>
         <h1 className="font-serif text-5xl mb-12 max-w-2xl">Une sélection de projets récents.</h1>
