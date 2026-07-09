@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Download } from "lucide-react";
+import { Plus, Download, Trash2, FileText, ArrowRightCircle } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,8 +40,33 @@ export const Route = createFileRoute("/_authenticated/finance")({
 });
 
 const euros = (n: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(n);
-const STATUSES = ["draft", "sent", "viewed", "paid", "overdue"];
-const STATUS_LABEL: Record<string, string> = { draft: "Brouillon", sent: "Envoyé", viewed: "Vu", paid: "Payé", overdue: "Retard" };
+const STATUS_LABEL: Record<string, string> = {
+  draft: "Brouillon",
+  to_send: "À envoyer",
+  sent: "Envoyé",
+  pending: "En attente",
+  accepted: "Validé",
+  refused: "Refusé",
+  viewed: "Vu",
+  paid: "Payé",
+  overdue: "Retard",
+};
+const QUOTE_STATUSES = ["draft", "to_send", "sent", "pending", "accepted", "refused"];
+const INVOICE_STATUSES = ["draft", "to_send", "sent", "viewed", "paid", "overdue"];
+const STATUS_TONE: Record<string, string> = {
+  draft: "bg-muted text-muted-foreground",
+  to_send: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  sent: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+  pending: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
+  accepted: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  refused: "bg-red-500/15 text-red-700 dark:text-red-400",
+  viewed: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+  paid: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  overdue: "bg-red-500/15 text-red-700 dark:text-red-400",
+};
+
+type LineDraft = { description: string; quantity: number; unit_price: number };
+const emptyLine = (): LineDraft => ({ description: "", quantity: 1, unit_price: 0 });
 
 function FinancePage() {
   return (
