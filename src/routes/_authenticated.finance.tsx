@@ -783,6 +783,7 @@ function InvoiceEditor({
                         quantity: l.quantity,
                         unit_price: l.unit_price,
                       })),
+                      settings ?? null,
                     )
                   }
                 >
