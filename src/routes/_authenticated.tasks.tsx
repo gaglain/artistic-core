@@ -97,6 +97,7 @@ function TasksModule() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [createDesc, setCreateDesc] = useState("");
 
   const filtered = useMemo(() => {
     const now = new Date();
@@ -271,6 +272,7 @@ function TasksModule() {
     if (error) return toast.error(error.message);
     toast.success("Tâche créée.");
     setCreateOpen(false);
+    setCreateDesc("");
     qc.invalidateQueries({ queryKey: ["tasks"] });
   }
 
