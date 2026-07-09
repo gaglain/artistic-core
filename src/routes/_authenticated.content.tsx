@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Instagram, Music2, Twitter, Linkedin, Facebook } from "lucide-react";
+import { Plus, Instagram, Music2, Linkedin, Facebook } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/content")({
 
 const STATUSES = ["idea", "draft", "in_review", "validated", "scheduled", "published"];
 const STATUS_LABEL: Record<string, string> = { idea: "Idée", draft: "Brouillon", in_review: "Validation", validated: "Validé", scheduled: "Programmé", published: "Publié" };
-const NET_ICONS: Record<string, any> = { instagram: Instagram, tiktok: Music2, twitter: Twitter, linkedin: Linkedin, facebook: Facebook };
+const NET_ICONS: Record<string, any> = { instagram: Instagram, tiktok: Music2, linkedin: Linkedin, facebook: Facebook };
 
 function ContentPage() {
   return (
@@ -98,7 +98,6 @@ function PostsBoard() {
                     <option value="instagram">Instagram</option>
                     <option value="tiktok">TikTok</option>
                     <option value="linkedin">LinkedIn</option>
-                    <option value="twitter">X / Twitter</option>
                     <option value="facebook">Facebook</option>
                   </select>
                 </div>
