@@ -31,7 +31,7 @@ export async function sendMail(input: SendMailInput) {
     await mailer.send({
       from: { name: input.fromName ?? "Studio Gaglain", email: user },
       to: Array.isArray(input.to) ? input.to.map((email) => ({ email })) : { email: input.to },
-      replyTo: input.replyTo ? { email: input.replyTo } : undefined,
+      reply: input.replyTo ? { email: input.replyTo } : undefined,
       subject: input.subject,
       html: input.html,
       text: input.text ?? (input.html ? stripHtml(input.html) : undefined),
