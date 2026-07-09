@@ -64,12 +64,53 @@ function ServicesPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <PageSections page="services" />
-      <main className="container-studio py-20">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Services</p>
-        <h1 className="font-serif text-5xl mb-12 max-w-2xl">Ce que je peux orchestrer pour vous.</h1>
-        <Suspense fallback={null}>
-          <ServicesList />
-        </Suspense>
+      <main>
+        <section className="container-studio py-20">
+          <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Services</p>
+          <h1 className="font-serif text-5xl md:text-6xl leading-[1.05] max-w-3xl">
+            Quatre expertises. Un même geste.
+          </h1>
+          <p className="mt-8 text-lg text-muted-foreground max-w-2xl">
+            Pensez le studio comme un groupe de musique&nbsp;: la direction artistique donne le ton, le marketing choisit la salle, le community management fait la promo, le booking remplit le calendrier. On peut jouer un titre, ou l'album entier.
+          </p>
+        </section>
+
+        <section className="container-studio pb-8">
+          <div className="aspect-[21/9] rounded-lg overflow-hidden border border-border/60 bg-gradient-to-br from-secondary via-muted to-background flex items-center justify-center">
+            <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Photo — atmosphère studio</span>
+          </div>
+        </section>
+
+        <section className="container-studio py-16">
+          <div className="flex items-end justify-between mb-10">
+            <h2 className="font-serif text-3xl md:text-4xl max-w-md">Le catalogue.</h2>
+            <p className="hidden md:block text-sm text-muted-foreground max-w-xs">Tarifs sur devis. Chaque projet est calibré selon l'ambition, le tempo et le terrain de jeu.</p>
+          </div>
+          <Suspense fallback={null}>
+            <ServicesList />
+          </Suspense>
+        </section>
+
+        <section className="border-t border-border/60 bg-secondary/30">
+          <div className="container-studio py-20">
+            <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Méthode</p>
+            <h2 className="font-serif text-3xl md:text-4xl mb-12 max-w-2xl">Comment on travaille ensemble.</h2>
+            <div className="grid md:grid-cols-4 gap-6">
+              {[
+                { n: "01", t: "Écoute", b: "Un premier rendez-vous. On parle du projet, du contexte, de ce qui vous empêche de dormir." },
+                { n: "02", t: "Cadrage", b: "Une note d'intention et un planning. Pas de belle promesse sans engagement clair." },
+                { n: "03", t: "Exécution", b: "Le studio livre, itère, ajuste. Vous voyez tout, vous décidez le rythme." },
+                { n: "04", t: "Suivi", b: "Après la sortie, on regarde ce qui fonctionne et on affine. Un studio, ce n'est pas un one-shot." },
+              ].map((s) => (
+                <div key={s.n} className="p-6 bg-card border border-border/60 rounded-lg">
+                  <div className="font-serif text-4xl text-accent mb-3">{s.n}</div>
+                  <h3 className="font-serif text-xl mb-2">{s.t}</h3>
+                  <p className="text-sm text-muted-foreground">{s.b}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </div>

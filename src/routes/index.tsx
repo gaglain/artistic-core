@@ -50,22 +50,22 @@ const activities = [
   {
     icon: Palette,
     title: "Graphisme",
-    body: "Identité visuelle, éditorial, packaging, direction artistique. Pour marques qui refusent le générique.",
+    body: "Identités qui tiennent debout, pochettes qu'on épingle au mur, éditorial qui a une voix. Pour marques et artistes qui refusent le générique.",
   },
   {
     icon: Megaphone,
     title: "Direction marketing",
-    body: "Stratégie, positionnement, campagnes multi-canal, pilotage complet des équipes créatives.",
+    body: "Positionnement clair, campagnes qui laissent une trace, pilotage des équipes créatives comme un chef de projet remplit une salle.",
   },
   {
     icon: Instagram,
     title: "Community management",
-    body: "Ligne éditoriale, création de contenu, calendrier et animation quotidienne des communautés.",
+    body: "Une ligne éditoriale qui ressemble à quelqu'un, du contenu qu'on regarde jusqu'au bout, une communauté qui répond vraiment.",
   },
   {
     icon: Music2,
     title: "Booking & tournées",
-    body: "Prospection, planification de tournées, relations promoteurs et suivi des groupes de musique.",
+    body: "Prospection de dates, planification de tournées, relations promoteurs. Des groupes bien programmés, bien accueillis, bien payés.",
   },
 ];
 
@@ -121,6 +121,30 @@ function Index() {
           </div>
         </section>
 
+        {/* Hero visual placeholder */}
+        <section className="container-studio pb-8">
+          <div className="aspect-[21/9] rounded-lg overflow-hidden border border-border/60 bg-gradient-to-br from-secondary via-muted to-background flex items-center justify-center">
+            <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Photo — visuel signature du studio</span>
+          </div>
+        </section>
+
+        {/* Manifesto */}
+        <section className="border-t border-border/60">
+          <div className="container-studio py-24 grid md:grid-cols-12 gap-10">
+            <div className="md:col-span-4">
+              <p className="text-xs uppercase tracking-[0.2em] text-accent">Manifeste</p>
+            </div>
+            <div className="md:col-span-8">
+              <p className="font-serif text-3xl md:text-4xl leading-tight">
+                Une image qui tient dans un feed, une marque qui tient sur scène, une tournée qui tient la route. Le studio travaille à ce que tout ça sonne juste ensemble.
+              </p>
+              <p className="mt-8 text-muted-foreground max-w-2xl">
+                Ni agence, ni freelance isolé. Un studio hybride, à cheval entre le monde de l'art et celui de la musique, qui prend en charge les projets de bout en bout&mdash;du premier croquis à la dernière date.
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* Activities */}
         <section className="border-t border-border/60 bg-secondary/30">
           <div className="container-studio py-20">
@@ -139,6 +163,43 @@ function Index() {
                 </div>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* Split image + story */}
+        <section className="container-studio py-24 grid md:grid-cols-2 gap-12 items-center">
+          <div className="aspect-[4/5] rounded-lg overflow-hidden border border-border/60 bg-gradient-to-br from-muted via-secondary to-background flex items-center justify-center">
+            <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Photo — coulisses / atelier</span>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">L'atelier</p>
+            <h2 className="font-serif text-4xl md:text-5xl leading-[1.05] mb-6">
+              Là où l'image et le son se rencontrent.
+            </h2>
+            <div className="space-y-4 text-muted-foreground leading-relaxed">
+              <p>Les meilleures identités que j'ai faites, je les ai pensées comme des morceaux&nbsp;: un rythme, une signature, un refrain. Les meilleures tournées que j'ai montées, je les ai bookées comme un directeur artistique choisit ses couleurs.</p>
+              <p>Ce studio, c'est cet aller-retour permanent. Une manière de travailler qui refuse les cloisons entre disciplines.</p>
+            </div>
+            <Button asChild variant="outline" className="mt-8">
+              <Link to="/about">Lire l'histoire du studio <ArrowRight className="ml-2 h-4 w-4" /></Link>
+            </Button>
+          </div>
+        </section>
+
+        {/* Numbers */}
+        <section className="border-y border-border/60 bg-secondary/30">
+          <div className="container-studio py-16 grid grid-cols-2 md:grid-cols-4 gap-8">
+            {[
+              { n: "10+", l: "années de terrain" },
+              { n: "60", l: "identités livrées" },
+              { n: "150", l: "dates programmées" },
+              { n: "4", l: "métiers dans une seule tête" },
+            ].map((s) => (
+              <div key={s.l}>
+                <div className="font-serif text-4xl md:text-5xl text-accent">{s.n}</div>
+                <div className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">{s.l}</div>
+              </div>
+            ))}
           </div>
         </section>
 
