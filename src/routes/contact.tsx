@@ -107,6 +107,7 @@ function ContactPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
+      <PageSections page="contact" />
       <main className="container-studio py-20 max-w-2xl">
         <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Contact</p>
         <h1 className="font-serif text-5xl mb-4">Un projet en tête ?</h1>
