@@ -36,6 +36,7 @@ import { Route as ApiPublicNotifyNewLeadRouteImport } from './routes/api/public/
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated.clients.$id'
 import { Route as ApiPublicSiteImageSplatRouteImport } from './routes/api/public/site-image.$'
 import { Route as ApiPublicHooksInvoiceRemindersRouteImport } from './routes/api/public/hooks/invoice-reminders'
+import { Route as ApiPublicHooksInboxPollRouteImport } from './routes/api/public/hooks/inbox-poll'
 import { Route as ApiPublicFirebaseConfigJsonRouteImport } from './routes/api/public/firebase-config.json'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -174,6 +175,11 @@ const ApiPublicHooksInvoiceRemindersRoute =
     path: '/api/public/hooks/invoice-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksInboxPollRoute = ApiPublicHooksInboxPollRouteImport.update({
+  id: '/api/public/hooks/inbox-poll',
+  path: '/api/public/hooks/inbox-poll',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicFirebaseConfigJsonRoute =
   ApiPublicFirebaseConfigJsonRouteImport.update({
     id: '/api/public/firebase-config/json',
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
+  '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
   '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
@@ -236,6 +243,7 @@ export interface FileRoutesByTo {
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
+  '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
   '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/_authenticated/clients/$id': typeof AuthenticatedClientsIdRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
+  '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
   '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
@@ -298,6 +307,7 @@ export interface FileRouteTypes {
     | '/clients/$id'
     | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
+    | '/api/public/hooks/inbox-poll'
     | '/api/public/hooks/invoice-reminders'
     | '/api/public/site-image/$'
   fileRoutesByTo: FileRoutesByTo
@@ -327,6 +337,7 @@ export interface FileRouteTypes {
     | '/clients/$id'
     | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
+    | '/api/public/hooks/inbox-poll'
     | '/api/public/hooks/invoice-reminders'
     | '/api/public/site-image/$'
   id:
@@ -357,6 +368,7 @@ export interface FileRouteTypes {
     | '/_authenticated/clients/$id'
     | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
+    | '/api/public/hooks/inbox-poll'
     | '/api/public/hooks/invoice-reminders'
     | '/api/public/site-image/$'
   fileRoutesById: FileRoutesById
@@ -374,6 +386,7 @@ export interface RootRouteChildren {
   PortalClientIdRoute: typeof PortalClientIdRoute
   ApiPublicNotifyNewLeadRoute: typeof ApiPublicNotifyNewLeadRoute
   ApiPublicFirebaseConfigJsonRoute: typeof ApiPublicFirebaseConfigJsonRoute
+  ApiPublicHooksInboxPollRoute: typeof ApiPublicHooksInboxPollRoute
   ApiPublicHooksInvoiceRemindersRoute: typeof ApiPublicHooksInvoiceRemindersRoute
   ApiPublicSiteImageSplatRoute: typeof ApiPublicSiteImageSplatRoute
 }
@@ -569,6 +582,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksInvoiceRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/inbox-poll': {
+      id: '/api/public/hooks/inbox-poll'
+      path: '/api/public/hooks/inbox-poll'
+      fullPath: '/api/public/hooks/inbox-poll'
+      preLoaderRoute: typeof ApiPublicHooksInboxPollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/firebase-config/json': {
       id: '/api/public/firebase-config/json'
       path: '/api/public/firebase-config/json'
@@ -640,6 +660,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortalClientIdRoute: PortalClientIdRoute,
   ApiPublicNotifyNewLeadRoute: ApiPublicNotifyNewLeadRoute,
   ApiPublicFirebaseConfigJsonRoute: ApiPublicFirebaseConfigJsonRoute,
+  ApiPublicHooksInboxPollRoute: ApiPublicHooksInboxPollRoute,
   ApiPublicHooksInvoiceRemindersRoute: ApiPublicHooksInvoiceRemindersRoute,
   ApiPublicSiteImageSplatRoute: ApiPublicSiteImageSplatRoute,
 }
