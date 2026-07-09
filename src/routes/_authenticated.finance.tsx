@@ -696,6 +696,33 @@ function InvoiceEditor({
 
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={onClose}>Annuler</Button>
+              {!isNew && (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    openInvoicePdf(
+                      {
+                        ...invoice,
+                        subtotal,
+                        tax_rate: taxRate,
+                        tax_amount: taxAmount,
+                        total,
+                        notes,
+                        due_date: dueDate,
+                        issue_date: issueDate,
+                        kind: effectiveKind,
+                      },
+                      lines.map((l) => ({
+                        description: l.description,
+                        quantity: l.quantity,
+                        unit_price: l.unit_price,
+                      })),
+                    )
+                  }
+                >
+                  <Printer className="h-4 w-4 mr-1" /> Export PDF
+                </Button>
+              )}
               <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={saving} onClick={save}>
                 {saving ? "…" : isNew ? "Créer" : "Enregistrer"}
               </Button>
