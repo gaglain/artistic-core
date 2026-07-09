@@ -499,14 +499,47 @@ function TaskMeta({ t }: { t: any }) {
   );
 }
 
-function ListView({ tasks, onOpen, onToggle }: { tasks: any[]; onOpen: (t: any) => void; onToggle: (t: any) => void }) {
+function ListView({
+  tasks,
+  onOpen,
+  onToggle,
+  selected,
+  onToggleSelect,
+  allSelected,
+  onToggleAll,
+}: {
+  tasks: any[];
+  onOpen: (t: any) => void;
+  onToggle: (t: any) => void;
+  selected: Set<string>;
+  onToggleSelect: (id: string) => void;
+  allSelected: boolean;
+  onToggleAll: () => void;
+}) {
   if (tasks.length === 0) {
     return <div className="p-12 text-center border border-dashed border-border rounded-lg"><p className="text-muted-foreground">Aucune tâche.</p></div>;
   }
   return (
     <div className="border border-border/60 rounded-lg divide-y divide-border/60 bg-card">
+      <div className="p-2 pl-3 flex items-center gap-3 bg-secondary/30 text-xs">
+        <Checkbox checked={allSelected} onCheckedChange={onToggleAll} aria-label="Tout sélectionner" />
+        <span className="text-muted-foreground uppercase tracking-widest text-[10px]">
+          {allSelected ? "Tout désélectionner" : "Tout sélectionner"}
+        </span>
+      </div>
       {tasks.map((t) => (
-        <div key={t.id} className="p-3 flex items-start gap-3 hover:bg-secondary/30 cursor-pointer" onClick={() => onOpen(t)}>
+        <div
+          key={t.id}
+          className={`p-3 flex items-start gap-3 hover:bg-secondary/30 cursor-pointer ${selected.has(t.id) ? "bg-accent/5" : ""}`}
+          onClick={() => onOpen(t)}
+        >
+          <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
+            <Checkbox
+              checked={selected.has(t.id)}
+              onCheckedChange={() => onToggleSelect(t.id)}
+              aria-label="Sélectionner la tâche"
+            />
+          </div>
           <div onClick={(e) => e.stopPropagation()}>
             <Checkbox checked={t.status === "done"} onCheckedChange={() => onToggle(t)} />
           </div>
