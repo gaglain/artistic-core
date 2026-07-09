@@ -44,6 +44,102 @@ export type Database = {
         }
         Relationships: []
       }
+      billing_settings: {
+        Row: {
+          address_line1: string | null
+          address_line2: string | null
+          ape_code: string | null
+          bank_name: string | null
+          bic: string | null
+          city: string | null
+          company_name: string | null
+          country: string | null
+          created_at: string
+          default_payment_terms_days: number | null
+          default_tax_rate: number | null
+          email: string | null
+          footer_notes: string | null
+          iban: string | null
+          id: string
+          invoice_terms: string | null
+          late_payment_notice: string | null
+          legal_form: string | null
+          legal_mentions: string | null
+          phone: string | null
+          postal_code: string | null
+          quote_terms: string | null
+          rcs: string | null
+          share_capital: string | null
+          siret: string | null
+          updated_at: string
+          user_id: string
+          vat_number: string | null
+          website: string | null
+        }
+        Insert: {
+          address_line1?: string | null
+          address_line2?: string | null
+          ape_code?: string | null
+          bank_name?: string | null
+          bic?: string | null
+          city?: string | null
+          company_name?: string | null
+          country?: string | null
+          created_at?: string
+          default_payment_terms_days?: number | null
+          default_tax_rate?: number | null
+          email?: string | null
+          footer_notes?: string | null
+          iban?: string | null
+          id?: string
+          invoice_terms?: string | null
+          late_payment_notice?: string | null
+          legal_form?: string | null
+          legal_mentions?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          quote_terms?: string | null
+          rcs?: string | null
+          share_capital?: string | null
+          siret?: string | null
+          updated_at?: string
+          user_id: string
+          vat_number?: string | null
+          website?: string | null
+        }
+        Update: {
+          address_line1?: string | null
+          address_line2?: string | null
+          ape_code?: string | null
+          bank_name?: string | null
+          bic?: string | null
+          city?: string | null
+          company_name?: string | null
+          country?: string | null
+          created_at?: string
+          default_payment_terms_days?: number | null
+          default_tax_rate?: number | null
+          email?: string | null
+          footer_notes?: string | null
+          iban?: string | null
+          id?: string
+          invoice_terms?: string | null
+          late_payment_notice?: string | null
+          legal_form?: string | null
+          legal_mentions?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          quote_terms?: string | null
+          rcs?: string | null
+          share_capital?: string | null
+          siret?: string | null
+          updated_at?: string
+          user_id?: string
+          vat_number?: string | null
+          website?: string | null
+        }
+        Relationships: []
+      }
       client_recurrences: {
         Row: {
           active: boolean

@@ -26,6 +26,19 @@ const clientsListQuery = queryOptions({
   queryKey: ["clients-simple"],
   queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [],
 });
+const billingSettingsQuery = queryOptions({
+  queryKey: ["billing-settings"],
+  queryFn: async () => {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return null;
+    const { data } = await supabase
+      .from("billing_settings")
+      .select("*")
+      .eq("user_id", auth.user.id)
+      .maybeSingle();
+    return data;
+  },
+});
 
 export const Route = createFileRoute("/_authenticated/finance")({
   head: () => ({ meta: [{ title: "Finance — Studio OS" }] }),
@@ -34,6 +47,7 @@ export const Route = createFileRoute("/_authenticated/finance")({
       context.queryClient.ensureQueryData(invoicesQuery),
       context.queryClient.ensureQueryData(expensesQuery),
       context.queryClient.ensureQueryData(clientsListQuery),
+      context.queryClient.ensureQueryData(billingSettingsQuery),
     ]);
   },
   component: FinancePage,
@@ -76,7 +90,7 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function openInvoicePdf(inv: any, items: any[]) {
+function openInvoicePdf(inv: any, items: any[], settings: any | null) {
   const label = inv.kind === "quote" ? "Devis" : inv.kind === "deposit" ? "Acompte" : "Facture";
   const clientName = inv.client?.name ?? "—";
   const issue = inv.issue_date ? new Date(inv.issue_date).toLocaleDateString("fr-FR") : "—";
@@ -85,6 +99,33 @@ function openInvoicePdf(inv: any, items: any[]) {
   const taxRate = Number(inv.tax_rate ?? 0);
   const taxAmount = Number(inv.tax_amount ?? 0);
   const total = Number(inv.total ?? 0);
+  const s = settings ?? {};
+  const brandName = s.company_name || "Studio Gaglain";
+  const brandLines: string[] = [];
+  if (s.legal_form) brandLines.push(escapeHtml(s.legal_form));
+  const addr = [s.address_line1, s.address_line2, [s.postal_code, s.city].filter(Boolean).join(" "), s.country]
+    .filter(Boolean)
+    .map((l: string) => escapeHtml(l));
+  brandLines.push(...addr);
+  if (s.email) brandLines.push(escapeHtml(s.email));
+  if (s.phone) brandLines.push(escapeHtml(s.phone));
+  if (s.website) brandLines.push(escapeHtml(s.website));
+  const legalLine = [
+    s.siret ? `SIRET ${escapeHtml(s.siret)}` : "",
+    s.vat_number ? `TVA ${escapeHtml(s.vat_number)}` : "",
+    s.ape_code ? `APE ${escapeHtml(s.ape_code)}` : "",
+    s.rcs ? `RCS ${escapeHtml(s.rcs)}` : "",
+    s.share_capital ? `Capital ${escapeHtml(s.share_capital)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const paymentBlock = [
+    s.iban ? `IBAN : ${escapeHtml(s.iban)}` : "",
+    s.bic ? `BIC : ${escapeHtml(s.bic)}` : "",
+    s.bank_name ? `Banque : ${escapeHtml(s.bank_name)}` : "",
+  ]
+    .filter(Boolean)
+    .join("<br/>");
   const rows = items
     .map(
       (it) => `
@@ -97,14 +138,25 @@ function openInvoicePdf(inv: any, items: any[]) {
     )
     .join("");
   const notes = inv.notes ? `<div class="notes"><h3>Notes</h3><p>${escapeHtml(inv.notes).replace(/\n/g, "<br/>")}</p></div>` : "";
+  const termsText = inv.kind === "quote" ? s.quote_terms : s.invoice_terms;
+  const termsBlock = termsText
+    ? `<div class="notes"><h3>Conditions générales de vente</h3><p>${escapeHtml(termsText).replace(/\n/g, "<br/>")}</p></div>`
+    : "";
+  const lateBlock = s.late_payment_notice
+    ? `<div class="notes"><h3>Pénalités de retard</h3><p>${escapeHtml(s.late_payment_notice).replace(/\n/g, "<br/>")}</p></div>`
+    : "";
+  const legalMentionsBlock = s.legal_mentions
+    ? `<div class="notes"><h3>Mentions légales</h3><p>${escapeHtml(s.legal_mentions).replace(/\n/g, "<br/>")}</p></div>`
+    : "";
+  const footerNotes = s.footer_notes ? escapeHtml(s.footer_notes) : "";
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"/>
 <title>${label} ${escapeHtml(inv.number ?? "")}</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: Georgia, "Times New Roman", serif; color: #1a1a1a; margin: 0; padding: 48px; background: #fff; }
   header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 48px; border-bottom: 2px solid #1a1a1a; padding-bottom: 24px; }
-  .brand h1 { margin: 0; font-size: 28px; letter-spacing: 0.02em; }
-  .brand p { margin: 4px 0 0; color: #666; font-size: 13px; }
+  .brand h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.02em; }
+  .brand div { color: #555; font-size: 12px; line-height: 1.5; }
   .doc h2 { margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 0.15em; }
   .doc p { margin: 4px 0 0; color: #666; font-size: 13px; text-align: right; }
   .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 32px; font-size: 14px; }
@@ -115,15 +167,16 @@ function openInvoicePdf(inv: any, items: any[]) {
   .totals { margin-left: auto; width: 320px; font-size: 14px; }
   .totals .row { display: flex; justify-content: space-between; padding: 6px 0; }
   .totals .row.total { border-top: 2px solid #1a1a1a; margin-top: 8px; padding-top: 12px; font-size: 18px; font-weight: bold; }
-  .notes { margin-top: 40px; font-size: 13px; color: #444; }
+  .notes { margin-top: 24px; font-size: 12px; color: #444; line-height: 1.5; }
   .notes h3 { text-transform: uppercase; letter-spacing: 0.15em; font-size: 11px; color: #888; font-weight: normal; margin: 0 0 8px; }
-  footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid #eee; font-size: 11px; color: #888; text-align: center; }
+  .payment { margin-top: 24px; padding: 12px 16px; background: #f6f4ef; border-left: 3px solid #1a1a1a; font-size: 12px; color: #333; }
+  footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid #eee; font-size: 10px; color: #888; text-align: center; line-height: 1.5; }
   @media print { body { padding: 24px; } }
 </style></head><body>
 <header>
   <div class="brand">
-    <h1>Studio Gaglain</h1>
-    <p>laurent@gaglain.fr</p>
+    <h1>${escapeHtml(brandName)}</h1>
+    <div>${brandLines.join("<br/>")}</div>
   </div>
   <div class="doc">
     <h2>${label}</h2>
@@ -150,8 +203,16 @@ function openInvoicePdf(inv: any, items: any[]) {
   <div class="row"><span>TVA (${taxRate}%)</span><span>${euros(taxAmount)}</span></div>
   <div class="row total"><span>Total TTC</span><span>${euros(total)}</span></div>
 </div>
+${paymentBlock ? `<div class="payment"><strong>Règlement par virement</strong><br/>${paymentBlock}</div>` : ""}
 ${notes}
-<footer>Document généré le ${new Date().toLocaleDateString("fr-FR")} — Studio Gaglain</footer>
+${termsBlock}
+${lateBlock}
+${legalMentionsBlock}
+<footer>
+  ${legalLine ? `${legalLine}<br/>` : ""}
+  ${footerNotes ? `${footerNotes}<br/>` : ""}
+  Document généré le ${new Date().toLocaleDateString("fr-FR")}${brandName ? ` — ${escapeHtml(brandName)}` : ""}
+</footer>
 <script>window.addEventListener('load', () => setTimeout(() => window.print(), 250));</script>
 </body></html>`;
   const w = window.open("", "_blank");
@@ -216,6 +277,7 @@ function StatCard({ title, value, accent }: { title: string; value: string; acce
 function InvoicesTab() {
   const { data } = useSuspenseQuery(invoicesQuery);
   const { data: clients } = useSuspenseQuery(clientsListQuery);
+  const { data: settings } = useSuspenseQuery(billingSettingsQuery);
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
@@ -309,7 +371,7 @@ function InvoicesTab() {
         .select("description,quantity,unit_price,total,position")
         .eq("invoice_id", inv.id)
         .order("position");
-      openInvoicePdf(inv, items ?? []);
+      openInvoicePdf(inv, items ?? [], settings);
     } catch (e: any) {
       toast.error(e?.message ?? "Export impossible.");
     } finally {
@@ -384,6 +446,7 @@ function InvoicesTab() {
         <InvoiceEditor
           kind={creating}
           clients={clients}
+          settings={settings}
           onClose={() => setCreating(null)}
           onSaved={() => { setCreating(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
@@ -392,6 +455,7 @@ function InvoicesTab() {
         <InvoiceEditor
           invoice={editing}
           clients={clients}
+          settings={settings}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
@@ -473,12 +537,14 @@ function InvoiceEditor({
   invoice,
   kind,
   clients,
+  settings,
   onClose,
   onSaved,
 }: {
   invoice?: any;
   kind?: "quote" | "invoice";
   clients: any[];
+  settings?: any | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -488,7 +554,7 @@ function InvoiceEditor({
   const [notes, setNotes] = useState<string>(invoice?.notes ?? "");
   const [dueDate, setDueDate] = useState<string>(invoice?.due_date ?? "");
   const [issueDate, setIssueDate] = useState<string>(invoice?.issue_date ?? new Date().toISOString().slice(0, 10));
-  const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? 0));
+  const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? settings?.default_tax_rate ?? 0));
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
   const [saving, setSaving] = useState(false);
@@ -717,6 +783,7 @@ function InvoiceEditor({
                         quantity: l.quantity,
                         unit_price: l.unit_price,
                       })),
+                      settings ?? null,
                     )
                   }
                 >
