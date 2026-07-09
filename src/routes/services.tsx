@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PageSections } from "@/components/page-sections";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Suspense } from "react";
@@ -62,6 +63,7 @@ function ServicesPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
+      <PageSections page="services" />
       <main className="container-studio py-20">
         <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Services</p>
         <h1 className="font-serif text-5xl mb-12 max-w-2xl">Ce que je peux orchestrer pour vous.</h1>

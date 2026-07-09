@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PageSections } from "@/components/page-sections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,6 +107,7 @@ function ContactPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
+      <PageSections page="contact" />
       <main className="container-studio py-20 max-w-2xl">
         <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Contact</p>
         <h1 className="font-serif text-5xl mb-4">Un projet en tête ?</h1>
