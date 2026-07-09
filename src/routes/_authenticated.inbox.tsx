@@ -68,10 +68,22 @@ function InboxList() {
           apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
         },
       });
-      if (!res.ok) throw new Error(await res.text());
-      const json = (await res.json()) as { inserted: number };
-      toast.success(json.inserted > 0 ? `${json.inserted} nouvel(s) email(s).` : "Aucun nouvel email.");
-      qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+      const json = (await res.json().catch(() => null)) as null | {
+        fetched?: number;
+        inserted?: number;
+        skipped?: number;
+        errors?: string[];
+      };
+      if (!res.ok) {
+        throw new Error(json?.errors?.[0] ?? "Impossible de relever la boîte.");
+      }
+      toast.success(
+        (json?.inserted ?? 0) > 0
+          ? `${json?.inserted} nouvel(s) email(s) affichable(s).`
+          : `Aucun nouvel email affichable${json?.fetched ? ` (${json.fetched} mail(s) lu(s), ${json.skipped ?? 0} ignoré(s))` : ""}.`,
+      );
+      await qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+      await qc.invalidateQueries({ queryKey: ["inbox-recent"] });
     } catch (e: any) {
       toast.error(e?.message ?? "Impossible de relever la boîte.");
     } finally {

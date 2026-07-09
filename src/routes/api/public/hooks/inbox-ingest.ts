@@ -33,17 +33,29 @@ export const Route = createFileRoute("/api/public/hooks/inbox-ingest")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         let inserted = 0;
+        let skipped = 0;
+        const errors: string[] = [];
         for (const e of emails) {
-          if (!e?.from_email) continue;
+          if (!e?.from_email) {
+            skipped++;
+            continue;
+          }
           // Dedupe (subject + from + 30j)
-          const { data: existing } = await supabaseAdmin
+          const { data: existing, error: lookupError } = await supabaseAdmin
             .from("inbound_emails")
             .select("id")
             .eq("subject", e.subject ?? "")
             .eq("from_email", e.from_email)
             .gte("received_at", new Date(Date.now() - 30 * 86400000).toISOString())
             .limit(1);
-          if (existing && existing.length > 0) continue;
+          if (lookupError) {
+            errors.push(`Recherche doublon: ${lookupError.message}`);
+            continue;
+          }
+          if (existing && existing.length > 0) {
+            skipped++;
+            continue;
+          }
 
           const { error } = await supabaseAdmin.from("inbound_emails").insert({
             from_email: e.from_email,
@@ -54,10 +66,18 @@ export const Route = createFileRoute("/api/public/hooks/inbox-ingest")({
             body_html: e.body_html ?? null,
             received_at: e.received_at ?? new Date().toISOString(),
           });
-          if (!error) inserted++;
+          if (error) {
+            errors.push(`Insertion ${e.from_email}: ${error.message}`);
+            continue;
+          }
+          inserted++;
         }
 
-        return Response.json({ inserted, received: emails.length });
+        if (errors.length > 0) {
+          return Response.json({ inserted, skipped, received: emails.length, errors }, { status: inserted > 0 ? 207 : 500 });
+        }
+
+        return Response.json({ inserted, skipped, received: emails.length });
       },
     },
   },
