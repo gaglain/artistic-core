@@ -145,6 +145,80 @@ function TasksModule() {
     return list;
   }, [data, search, fProject, fClient, fPriority, fStatus, fDue, sortBy]);
 
+  const visibleIds = useMemo(() => filtered.map((t: any) => t.id as string), [filtered]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
+
+  function toggleOne(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+  function toggleAllVisible() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id));
+      else visibleIds.forEach((id) => next.add(id));
+      return next;
+    });
+  }
+  function clearSelection() {
+    setSelected(new Set());
+  }
+
+  async function bulkApply(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    const form = new FormData(e.currentTarget);
+    const patch: Record<string, any> = {};
+    const status = String(form.get("status") || "");
+    const priority = String(form.get("priority") || "");
+    const projectRaw = form.get("project_id");
+    const dueRaw = form.get("due_date");
+    const rateRaw = form.get("hourly_rate");
+    if (status) {
+      patch.status = status;
+      patch.completed_at = status === "done" ? new Date().toISOString() : null;
+    }
+    if (priority) patch.priority = priority;
+    if (projectRaw !== null && projectRaw !== "__keep__") {
+      patch.project_id = projectRaw ? String(projectRaw) : null;
+    }
+    if (typeof dueRaw === "string" && dueRaw !== "" && dueRaw !== "__keep__") {
+      patch.due_date = new Date(dueRaw).toISOString();
+    }
+    if (typeof rateRaw === "string" && rateRaw !== "" && rateRaw !== "__keep__") {
+      patch.hourly_rate = Number(rateRaw);
+    }
+    if (Object.keys(patch).length === 0) {
+      toast.error("Rien à modifier — choisis au moins un champ.");
+      return;
+    }
+    setBulkBusy(true);
+    const { error } = await supabase.from("tasks").update(patch).in("id", ids);
+    setBulkBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(`${ids.length} tâche(s) modifiée(s).`);
+    setBulkOpen(false);
+    clearSelection();
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
+
+  async function bulkDelete() {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    if (!confirm(`Supprimer ${ids.length} tâche(s) ? Cette action est irréversible.`)) return;
+    setBulkBusy(true);
+    const { error } = await supabase.from("tasks").delete().in("id", ids);
+    setBulkBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(`${ids.length} tâche(s) supprimée(s).`);
+    clearSelection();
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
+
   const activeFilterCount = [
     search.trim() ? 1 : 0,
     fProject !== "all" ? 1 : 0,
