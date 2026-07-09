@@ -332,6 +332,7 @@ function InvoicesTab() {
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
   const doSend = useServerFn(sendInvoiceEmail);
   const doPaid = useServerFn(markInvoicePaid);
 
@@ -421,7 +422,11 @@ function InvoicesTab() {
         .select("description,quantity,unit_price,total,position")
         .eq("invoice_id", inv.id)
         .order("position");
-      openInvoicePdf(inv, items ?? [], settings);
+      const label = inv.kind === "quote" ? "Devis" : inv.kind === "deposit" ? "Acompte" : "Facture";
+      setPreview({
+        html: buildInvoiceHtml(inv, items ?? [], settings),
+        title: `${label} ${inv.number ?? ""}`,
+      });
     } catch (e: any) {
       toast.error(e?.message ?? "Export impossible.");
     } finally {
@@ -509,6 +514,9 @@ function InvoicesTab() {
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
+      )}
+      {preview && (
+        <PdfPreviewDialog html={preview.html} title={preview.title} onClose={() => setPreview(null)} />
       )}
     </div>
   );
