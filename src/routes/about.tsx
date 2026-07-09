@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PageSections } from "@/components/page-sections";
 import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/about")({
@@ -43,6 +44,7 @@ function AboutPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
+      <PageSections page="about" />
       <main className="container-studio py-20 max-w-3xl">
         <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">À propos</p>
         <h1 className="font-serif text-5xl mb-8">Un studio, plusieurs terrains de jeu.</h1>
