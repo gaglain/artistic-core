@@ -1,5 +1,8 @@
-import { useEffect, useRef } from "react";
-import { Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, Strikethrough, CheckSquare, Heading1, Heading2, Heading3 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, Strikethrough,
+  CheckSquare, Heading1, Heading2, Heading3, Type, Quote, Minus, Code2, Image as ImageIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -9,8 +12,48 @@ type Props = {
   minHeight?: number;
 };
 
+type SlashItem = {
+  key: string;
+  label: string;
+  hint: string;
+  keywords: string;
+  icon: React.ComponentType<{ className?: string }>;
+  run: (ctx: { exec: (cmd: string, arg?: string) => void; insertHTML: (html: string) => void; pickImage: () => void }) => void;
+};
+
+const SLASH_ITEMS: SlashItem[] = [
+  { key: "text", label: "Texte", hint: "Paragraphe simple", keywords: "text texte paragraphe p", icon: Type,
+    run: ({ exec }) => exec("formatBlock", "P") },
+  { key: "h1", label: "Titre 1", hint: "Grand titre", keywords: "h1 heading titre 1 grand", icon: Heading1,
+    run: ({ exec }) => exec("formatBlock", "H1") },
+  { key: "h2", label: "Titre 2", hint: "Titre moyen", keywords: "h2 heading titre 2", icon: Heading2,
+    run: ({ exec }) => exec("formatBlock", "H2") },
+  { key: "h3", label: "Titre 3", hint: "Petit titre", keywords: "h3 heading titre 3", icon: Heading3,
+    run: ({ exec }) => exec("formatBlock", "H3") },
+  { key: "ul", label: "Liste à puces", hint: "• Élément", keywords: "bullet ul liste puces", icon: List,
+    run: ({ exec }) => exec("insertUnorderedList") },
+  { key: "ol", label: "Liste numérotée", hint: "1. Élément", keywords: "ordered ol numerotee numérotée", icon: ListOrdered,
+    run: ({ exec }) => exec("insertOrderedList") },
+  { key: "todo", label: "À faire", hint: "Case à cocher", keywords: "todo tache task check case cocher", icon: CheckSquare,
+    run: ({ insertHTML }) => insertHTML(`<p data-todo="1"><input type="checkbox" data-todo/> <span>&nbsp;</span></p>`) },
+  { key: "quote", label: "Citation", hint: "Bloc de citation", keywords: "quote citation blockquote", icon: Quote,
+    run: ({ exec }) => exec("formatBlock", "BLOCKQUOTE") },
+  { key: "divider", label: "Séparateur", hint: "Ligne horizontale", keywords: "hr divider separateur ligne", icon: Minus,
+    run: ({ insertHTML }) => insertHTML("<hr/><p><br/></p>") },
+  { key: "code", label: "Code", hint: "Bloc de code", keywords: "code pre bloc", icon: Code2,
+    run: ({ insertHTML }) => insertHTML("<pre><code>&nbsp;</code></pre><p><br/></p>") },
+  { key: "image", label: "Image", hint: "Depuis votre appareil", keywords: "image photo picture img", icon: ImageIcon,
+    run: ({ pickImage }) => pickImage() },
+];
+
 export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [slashOpen, setSlashOpen] = useState(false);
+  const [slashQuery, setSlashQuery] = useState("");
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [slashPos, setSlashPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const slashRangeRef = useRef<Range | null>(null);
 
   // Only sync when the external value differs from the DOM (avoids caret jump on typing).
   useEffect(() => {
@@ -25,8 +68,13 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     if (ref.current) onChange(ref.current.innerHTML);
   }
 
+  function insertHTML(html: string) {
+    exec("insertHTML", html);
+  }
+
   function handleInput() {
     if (ref.current) onChange(ref.current.innerHTML);
+    updateSlashState();
   }
 
   function addLink() {
@@ -36,10 +84,119 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   }
 
   function insertTodo() {
-    exec(
-      "insertHTML",
-      `<p data-todo="1"><input type="checkbox" data-todo/> <span>&nbsp;</span></p>`,
+    insertHTML(`<p data-todo="1"><input type="checkbox" data-todo/> <span>&nbsp;</span></p>`);
+  }
+
+  function pickImage() {
+    fileRef.current?.click();
+  }
+
+  function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const src = String(reader.result || "");
+      if (!src) return;
+      insertHTML(`<p><img src="${src}" alt=""/></p><p><br/></p>`);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function onPaste(e: React.ClipboardEvent<HTMLDivElement>) {
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const img = items.find((i) => i.type.startsWith("image/"));
+    if (!img) return;
+    e.preventDefault();
+    const file = img.getAsFile();
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const src = String(reader.result || "");
+      if (!src) return;
+      insertHTML(`<p><img src="${src}" alt=""/></p>`);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ---- Slash command menu ----
+  function currentLineTextBeforeCaret(): { text: string; range: Range | null } {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return { text: "", range: null };
+    const range = sel.getRangeAt(0).cloneRange();
+    const node = range.startContainer;
+    if (node.nodeType !== Node.TEXT_NODE) return { text: "", range: null };
+    const text = (node.textContent ?? "").slice(0, range.startOffset);
+    return { text, range };
+  }
+
+  function updateSlashState() {
+    const { text } = currentLineTextBeforeCaret();
+    const m = /(?:^|\s)\/([^\s/]{0,30})$/.exec(text);
+    if (!m) {
+      if (slashOpen) setSlashOpen(false);
+      return;
+    }
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const r = sel.getRangeAt(0);
+    // Build a range covering the "/query"
+    const startOffset = r.startOffset - (m[1].length + 1);
+    const range = document.createRange();
+    range.setStart(r.startContainer, Math.max(0, startOffset));
+    range.setEnd(r.startContainer, r.startOffset);
+    slashRangeRef.current = range;
+
+    const rect = r.getClientRects()[0] ?? r.getBoundingClientRect();
+    const host = ref.current?.getBoundingClientRect();
+    if (host) {
+      setSlashPos({ top: rect.bottom - host.top + 4, left: rect.left - host.left });
+    }
+    setSlashQuery(m[1].toLowerCase());
+    setSlashIndex(0);
+    setSlashOpen(true);
+  }
+
+  function filteredItems() {
+    const q = slashQuery.trim();
+    if (!q) return SLASH_ITEMS;
+    return SLASH_ITEMS.filter((i) =>
+      i.label.toLowerCase().includes(q) || i.keywords.includes(q),
     );
+  }
+
+  function runSlash(item: SlashItem) {
+    const range = slashRangeRef.current;
+    if (range) {
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      // Delete the "/query" text
+      document.execCommand("delete", false);
+    }
+    setSlashOpen(false);
+    setSlashQuery("");
+    item.run({ exec, insertHTML, pickImage });
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (!slashOpen) return;
+    const items = filteredItems();
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSlashIndex((i) => (i + 1) % Math.max(1, items.length));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSlashIndex((i) => (i - 1 + items.length) % Math.max(1, items.length));
+    } else if (e.key === "Enter" || e.key === "Tab") {
+      if (items.length === 0) return;
+      e.preventDefault();
+      runSlash(items[slashIndex] ?? items[0]);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setSlashOpen(false);
+    }
   }
 
   function onClick(e: React.MouseEvent<HTMLDivElement>) {
@@ -55,8 +212,10 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   const btn =
     "h-8 w-8 p-0 hover:bg-secondary text-muted-foreground hover:text-foreground";
 
+  const items = filteredItems();
+
   return (
-    <div className="rounded-md border border-input bg-background">
+    <div className="relative rounded-md border border-input bg-background">
       <div className="flex flex-wrap items-center gap-0.5 border-b border-border/60 px-1 py-1">
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("bold")} aria-label="Gras"><Bold className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("italic")} aria-label="Italique"><Italic className="h-4 w-4" /></Button>
@@ -70,21 +229,57 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("insertUnorderedList")} aria-label="Liste"><List className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("insertOrderedList")} aria-label="Liste numérotée"><ListOrdered className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={insertTodo} aria-label="Case à cocher"><CheckSquare className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="sm" className={btn} onClick={pickImage} aria-label="Image"><ImageIcon className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={addLink} aria-label="Lien"><Link2 className="h-4 w-4" /></Button>
         <span className="mx-1 h-5 w-px bg-border" />
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("undo")} aria-label="Annuler"><Undo2 className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("redo")} aria-label="Rétablir"><Redo2 className="h-4 w-4" /></Button>
       </div>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFileChosen} />
       <div
         ref={ref}
         contentEditable
         suppressContentEditableWarning
         onInput={handleInput}
+        onKeyDown={onKeyDown}
+        onKeyUp={updateSlashState}
+        onPaste={onPaste}
         onClick={onClick}
         data-placeholder={placeholder}
-        className="prose prose-sm max-w-none px-3 py-2 text-sm focus:outline-none [&_a]:text-accent [&_a]:underline [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_p[data-todo]]:flex [&_p[data-todo]]:items-start [&_p[data-todo]]:gap-2 [&_p[data-todo]>input]:mt-1 [&_p[data-todo]>input:checked+span]:line-through [&_p[data-todo]>input:checked+span]:text-muted-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+        className="prose prose-sm max-w-none px-3 py-2 text-sm focus:outline-none [&_a]:text-accent [&_a]:underline [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_p[data-todo]]:flex [&_p[data-todo]]:items-start [&_p[data-todo]]:gap-2 [&_p[data-todo]>input]:mt-1 [&_p[data-todo]>input:checked+span]:line-through [&_p[data-todo]>input:checked+span]:text-muted-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_img]:rounded-md [&_img]:max-w-full [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_pre]:bg-secondary [&_pre]:rounded-md [&_pre]:p-2 [&_pre]:text-xs [&_hr]:my-2"
         style={{ minHeight }}
       />
+      {slashOpen && items.length > 0 && (
+        <div
+          className="absolute z-50 w-64 rounded-md border border-border bg-popover shadow-lg overflow-hidden"
+          style={{ top: slashPos.top, left: slashPos.left }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <div className="max-h-72 overflow-y-auto py-1">
+            {items.map((it, i) => {
+              const Icon = it.icon;
+              const active = i === slashIndex;
+              return (
+                <button
+                  key={it.key}
+                  type="button"
+                  onMouseEnter={() => setSlashIndex(i)}
+                  onClick={() => runSlash(it)}
+                  className={`w-full flex items-center gap-2 px-2 py-1.5 text-left text-sm ${active ? "bg-accent/10" : "hover:bg-secondary"}`}
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded border border-border/60 bg-background">
+                    <Icon className="h-4 w-4 text-muted-foreground" />
+                  </span>
+                  <span className="flex-1">
+                    <span className="block leading-tight">{it.label}</span>
+                    <span className="block text-xs text-muted-foreground leading-tight">{it.hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
