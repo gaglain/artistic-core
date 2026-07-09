@@ -277,6 +277,7 @@ function StatCard({ title, value, accent }: { title: string; value: string; acce
 function InvoicesTab() {
   const { data } = useSuspenseQuery(invoicesQuery);
   const { data: clients } = useSuspenseQuery(clientsListQuery);
+  const { data: settings } = useSuspenseQuery(billingSettingsQuery);
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
@@ -370,7 +371,7 @@ function InvoicesTab() {
         .select("description,quantity,unit_price,total,position")
         .eq("invoice_id", inv.id)
         .order("position");
-      openInvoicePdf(inv, items ?? []);
+      openInvoicePdf(inv, items ?? [], settings);
     } catch (e: any) {
       toast.error(e?.message ?? "Export impossible.");
     } finally {
@@ -445,6 +446,7 @@ function InvoicesTab() {
         <InvoiceEditor
           kind={creating}
           clients={clients}
+          settings={settings}
           onClose={() => setCreating(null)}
           onSaved={() => { setCreating(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
@@ -453,6 +455,7 @@ function InvoicesTab() {
         <InvoiceEditor
           invoice={editing}
           clients={clients}
+          settings={settings}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
