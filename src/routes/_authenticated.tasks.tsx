@@ -19,18 +19,26 @@ const tasksQuery = queryOptions({
   queryFn: async () =>
     (await supabase
       .from("tasks")
-      .select("*, project:projects(id,title,default_hourly_rate), time_entries:task_time_entries(id,minutes,occurred_on,note)")
+      .select("*, project:projects(id,title,default_hourly_rate,client_id,client:clients(id,name)), time_entries:task_time_entries(id,minutes,occurred_on,note)")
       .order("created_at", { ascending: false })).data ?? [],
 });
 const projectsListQuery = queryOptions({
   queryKey: ["projects-simple"],
   queryFn: async () => (await supabase.from("projects").select("id,title,default_hourly_rate").order("title")).data ?? [],
 });
+const clientsListQuery = queryOptions({
+  queryKey: ["clients-simple"],
+  queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [],
+});
 
 export const Route = createFileRoute("/_authenticated/tasks")({
   head: () => ({ meta: [{ title: "Tâches — Studio OS" }] }),
   loader: async ({ context }) => {
-    await Promise.all([context.queryClient.ensureQueryData(tasksQuery), context.queryClient.ensureQueryData(projectsListQuery)]);
+    await Promise.all([
+      context.queryClient.ensureQueryData(tasksQuery),
+      context.queryClient.ensureQueryData(projectsListQuery),
+      context.queryClient.ensureQueryData(clientsListQuery),
+    ]);
   },
   component: TasksPage,
 });
@@ -73,21 +81,91 @@ function TasksPage() {
 function TasksModule() {
   const { data } = useSuspenseQuery(tasksQuery);
   const { data: projects } = useSuspenseQuery(projectsListQuery);
+  const { data: clients } = useSuspenseQuery(clientsListQuery);
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [detailTask, setDetailTask] = useState<any | null>(null);
+  const [search, setSearch] = useState("");
+  const [fProject, setFProject] = useState<string>("all");
+  const [fClient, setFClient] = useState<string>("all");
+  const [fPriority, setFPriority] = useState<string>("all");
+  const [fStatus, setFStatus] = useState<string>("open");
+  const [fDue, setFDue] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<string>("created_desc");
+
+  const filtered = useMemo(() => {
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const endToday = new Date(startToday); endToday.setDate(endToday.getDate() + 1);
+    const endWeek = new Date(startToday); endWeek.setDate(endWeek.getDate() + 7);
+    const q = search.trim().toLowerCase();
+    let list = (data as any[]).filter((t) => {
+      if (q && !(`${t.title ?? ""} ${t.description ?? ""}`.toLowerCase().includes(q))) return false;
+      if (fProject !== "all" && (t.project_id ?? "") !== fProject) return false;
+      if (fClient !== "all" && (t.project?.client_id ?? "") !== fClient) return false;
+      if (fPriority !== "all" && (t.priority ?? "normal") !== fPriority) return false;
+      if (fStatus === "open" && t.status === "done") return false;
+      else if (fStatus !== "all" && fStatus !== "open" && t.status !== fStatus) return false;
+      if (fDue !== "all") {
+        const d = t.due_date ? new Date(t.due_date) : null;
+        if (fDue === "none" && d) return false;
+        if (fDue === "overdue" && (!d || d >= startToday || t.status === "done")) return false;
+        if (fDue === "today" && (!d || d < startToday || d >= endToday)) return false;
+        if (fDue === "week" && (!d || d < startToday || d >= endWeek)) return false;
+      }
+      return true;
+    });
+    const priorityRank: Record<string, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
+    list = [...list].sort((a, b) => {
+      switch (sortBy) {
+        case "due_asc": {
+          const da = a.due_date ? new Date(a.due_date).getTime() : Infinity;
+          const db = b.due_date ? new Date(b.due_date).getTime() : Infinity;
+          return da - db;
+        }
+        case "due_desc": {
+          const da = a.due_date ? new Date(a.due_date).getTime() : -Infinity;
+          const db = b.due_date ? new Date(b.due_date).getTime() : -Infinity;
+          return db - da;
+        }
+        case "priority":
+          return (priorityRank[a.priority ?? "normal"] ?? 9) - (priorityRank[b.priority ?? "normal"] ?? 9);
+        case "title":
+          return String(a.title ?? "").localeCompare(String(b.title ?? ""));
+        case "created_asc":
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        default:
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      }
+    });
+    return list;
+  }, [data, search, fProject, fClient, fPriority, fStatus, fDue, sortBy]);
+
+  const activeFilterCount = [
+    search.trim() ? 1 : 0,
+    fProject !== "all" ? 1 : 0,
+    fClient !== "all" ? 1 : 0,
+    fPriority !== "all" ? 1 : 0,
+    fStatus !== "open" ? 1 : 0,
+    fDue !== "all" ? 1 : 0,
+  ].reduce((s, n) => s + n, 0);
+
+  function resetFilters() {
+    setSearch(""); setFProject("all"); setFClient("all");
+    setFPriority("all"); setFStatus("open"); setFDue("all"); setSortBy("created_desc");
+  }
 
   const totals = useMemo(() => {
     let minutes = 0;
     let billable = 0;
-    for (const t of data) {
+    for (const t of filtered) {
       const m = totalMinutes(t);
       minutes += m;
       const c = taskCost(t);
       if (c) billable += c;
     }
     return { minutes, billable };
-  }, [data]);
+  }, [filtered]);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -131,10 +209,79 @@ function TasksModule() {
     <>
       {/* Summary strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <SummaryCard label="Tâches" value={String(data.length)} />
-        <SummaryCard label="En cours" value={String(data.filter((t: any) => t.status === "in_progress").length)} />
+        <SummaryCard label="Tâches" value={String(filtered.length)} />
+        <SummaryCard label="En cours" value={String(filtered.filter((t: any) => t.status === "in_progress").length)} />
         <SummaryCard label="Temps saisi" value={fmtDuration(totals.minutes)} />
         <SummaryCard label="Valorisation" value={totals.billable.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })} />
+      </div>
+
+      {/* Filters */}
+      <div className="mb-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2 items-end">
+        <div className="col-span-2 lg:col-span-2">
+          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground">Recherche</Label>
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Titre, description…" className="h-9" />
+        </div>
+        <div>
+          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground">Projet</Label>
+          <select value={fProject} onChange={(e) => setFProject(e.target.value)} className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+            <option value="all">Tous</option>
+            <option value="">Sans projet</option>
+            {projects.map((p: any) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+        </div>
+        <div>
+          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground">Client</Label>
+          <select value={fClient} onChange={(e) => setFClient(e.target.value)} className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+            <option value="all">Tous</option>
+            <option value="">Sans client</option>
+            {clients.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground">Priorité</Label>
+          <select value={fPriority} onChange={(e) => setFPriority(e.target.value)} className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+            <option value="all">Toutes</option>
+            <option value="urgent">Urgente</option>
+            <option value="high">Haute</option>
+            <option value="normal">Normale</option>
+            <option value="low">Basse</option>
+          </select>
+        </div>
+        <div>
+          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground">Statut</Label>
+          <select value={fStatus} onChange={(e) => setFStatus(e.target.value)} className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+            <option value="open">Ouvertes</option>
+            <option value="all">Toutes</option>
+            {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          </select>
+        </div>
+        <div>
+          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground">Échéance</Label>
+          <select value={fDue} onChange={(e) => setFDue(e.target.value)} className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+            <option value="all">Toutes</option>
+            <option value="overdue">En retard</option>
+            <option value="today">Aujourd'hui</option>
+            <option value="week">7 jours</option>
+            <option value="none">Sans date</option>
+          </select>
+        </div>
+      </div>
+      <div className="mb-4 flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <Label className="text-[10px] uppercase tracking-widest text-muted-foreground">Tri</Label>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="h-8 rounded-md border border-input bg-transparent px-2 text-xs">
+            <option value="created_desc">Récentes</option>
+            <option value="created_asc">Anciennes</option>
+            <option value="due_asc">Échéance ↑</option>
+            <option value="due_desc">Échéance ↓</option>
+            <option value="priority">Priorité</option>
+            <option value="title">Titre</option>
+          </select>
+          <span className="text-muted-foreground">{filtered.length} / {data.length}</span>
+        </div>
+        {activeFilterCount > 0 && (
+          <Button variant="ghost" size="sm" onClick={resetFilters} className="h-7 text-xs">Réinitialiser</Button>
+        )}
       </div>
 
       <Tabs defaultValue="list">
@@ -186,13 +333,13 @@ function TasksModule() {
         </div>
 
         <TabsContent value="list">
-          <ListView tasks={data} onOpen={setDetailTask} onToggle={toggle} />
+          <ListView tasks={filtered} onOpen={setDetailTask} onToggle={toggle} />
         </TabsContent>
         <TabsContent value="kanban">
-          <KanbanView tasks={data} onOpen={setDetailTask} onSetStatus={setStatus} />
+          <KanbanView tasks={filtered} onOpen={setDetailTask} onSetStatus={setStatus} />
         </TabsContent>
         <TabsContent value="calendar">
-          <CalendarView tasks={data} onOpen={setDetailTask} />
+          <CalendarView tasks={filtered} onOpen={setDetailTask} />
         </TabsContent>
       </Tabs>
 
