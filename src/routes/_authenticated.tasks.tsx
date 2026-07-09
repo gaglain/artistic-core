@@ -19,18 +19,26 @@ const tasksQuery = queryOptions({
   queryFn: async () =>
     (await supabase
       .from("tasks")
-      .select("*, project:projects(id,title,default_hourly_rate), time_entries:task_time_entries(id,minutes,occurred_on,note)")
+      .select("*, project:projects(id,title,default_hourly_rate,client_id,client:clients(id,name)), time_entries:task_time_entries(id,minutes,occurred_on,note)")
       .order("created_at", { ascending: false })).data ?? [],
 });
 const projectsListQuery = queryOptions({
   queryKey: ["projects-simple"],
   queryFn: async () => (await supabase.from("projects").select("id,title,default_hourly_rate").order("title")).data ?? [],
 });
+const clientsListQuery = queryOptions({
+  queryKey: ["clients-simple"],
+  queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [],
+});
 
 export const Route = createFileRoute("/_authenticated/tasks")({
   head: () => ({ meta: [{ title: "Tâches — Studio OS" }] }),
   loader: async ({ context }) => {
-    await Promise.all([context.queryClient.ensureQueryData(tasksQuery), context.queryClient.ensureQueryData(projectsListQuery)]);
+    await Promise.all([
+      context.queryClient.ensureQueryData(tasksQuery),
+      context.queryClient.ensureQueryData(projectsListQuery),
+      context.queryClient.ensureQueryData(clientsListQuery),
+    ]);
   },
   component: TasksPage,
 });
