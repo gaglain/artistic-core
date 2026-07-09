@@ -10,6 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Plus, Instagram, Music2, Twitter, Linkedin, Facebook } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyValidation } from "@/lib/push.functions";
 
 const postsQuery = queryOptions({
   queryKey: ["social-posts"],
@@ -47,22 +49,34 @@ function PostsBoard() {
   const { data: clients } = useSuspenseQuery(clientsMiniQuery);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const notify = useServerFn(notifyValidation);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const title = String(form.get("title") || "") || null;
+    const status = String(form.get("status") || "idea");
     const { error } = await supabase.from("social_posts").insert({
-      title: String(form.get("title") || "") || null,
+      title,
       caption: String(form.get("caption") || "") || null,
       network: String(form.get("network") || "instagram"),
       client_id: String(form.get("client_id") || "") || null,
-      status: String(form.get("status") || "idea"),
+      status,
       scheduled_for: form.get("scheduled_for") ? new Date(String(form.get("scheduled_for"))).toISOString() : null,
     });
     if (error) return toast.error(error.message);
     toast.success("Post créé.");
     setOpen(false);
     qc.invalidateQueries({ queryKey: ["social-posts"] });
+    if (status === "in_review") {
+      notify({
+        data: {
+          title: `Validation demandée : ${title ?? "post social"}`,
+          body: "Un post attend votre validation.",
+          link: "/content",
+        },
+      }).catch(() => {});
+    }
   }
 
   return (
