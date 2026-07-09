@@ -12,7 +12,7 @@ type Row = Record<string, any>;
 const DEFAULT_LATE = "En cas de retard de paiement, une pénalité égale à trois fois le taux d'intérêt légal sera exigible ainsi qu'une indemnité forfaitaire pour frais de recouvrement de 40 € (art. L441-10 & D441-5 du Code de commerce). Pas d'escompte pour paiement anticipé.";
 const DEFAULT_QUOTE_TERMS = "Ce devis est valable 30 jours à compter de sa date d'émission. La signature du client vaut acceptation des conditions ci-dessous. Un acompte de 30 % est demandé à la commande, le solde à la livraison. Les délais courent à réception de l'acompte et des éléments nécessaires.";
 const DEFAULT_INVOICE_TERMS = "Facture payable à réception, sauf mention contraire. Règlement par virement bancaire (IBAN indiqué ci-dessus) ou chèque à l'ordre de l'entreprise. Aucun escompte pour paiement anticipé.";
-const DEFAULT_LEGAL_MENTIONS = "TVA non applicable, art. 293 B du CGI. (À remplacer par vos mentions selon votre régime fiscal.)";
+const DEFAULT_LEGAL_MENTIONS = "TVA non applicable, art. L.223-3 du CIBS.";
 
 export function BillingSettingsCard() {
   const [userId, setUserId] = useState<string | null>(null);

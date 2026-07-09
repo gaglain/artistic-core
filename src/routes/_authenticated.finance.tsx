@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, Download, Trash2, FileText, ArrowRightCircle, Printer } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendInvoiceEmail, markInvoicePaid } from "@/lib/mail.functions";
@@ -90,7 +90,7 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function openInvoicePdf(inv: any, items: any[], settings: any | null) {
+function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string {
   const label = inv.kind === "quote" ? "Devis" : inv.kind === "deposit" ? "Acompte" : "Facture";
   const clientName = inv.client?.name ?? "—";
   const issue = inv.issue_date ? new Date(inv.issue_date).toLocaleDateString("fr-FR") : "—";
@@ -149,7 +149,7 @@ function openInvoicePdf(inv: any, items: any[], settings: any | null) {
     ? `<div class="notes"><h3>Mentions légales</h3><p>${escapeHtml(s.legal_mentions).replace(/\n/g, "<br/>")}</p></div>`
     : "";
   const footerNotes = s.footer_notes ? escapeHtml(s.footer_notes) : "";
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"/>
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"/>
 <title>${label} ${escapeHtml(inv.number ?? "")}</title>
 <style>
   * { box-sizing: border-box; }
@@ -213,16 +213,66 @@ ${legalMentionsBlock}
   ${footerNotes ? `${footerNotes}<br/>` : ""}
   Document généré le ${new Date().toLocaleDateString("fr-FR")}${brandName ? ` — ${escapeHtml(brandName)}` : ""}
 </footer>
-<script>window.addEventListener('load', () => setTimeout(() => window.print(), 250));</script>
 </body></html>`;
-  const w = window.open("", "_blank");
-  if (!w) {
-    toast.error("Ouverture bloquée. Autorisez les pop-ups pour exporter.");
-    return;
+}
+
+function PdfPreviewDialog({
+  html,
+  title,
+  onClose,
+}: {
+  html: string;
+  title: string;
+  onClose: () => void;
+}) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  function printNow() {
+    const w = iframeRef.current?.contentWindow;
+    if (!w) return;
+    w.focus();
+    w.print();
   }
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
+
+  function openInNewTab() {
+    const w = window.open("", "_blank");
+    if (!w) {
+      toast.error("Ouverture bloquée. Autorisez les pop-ups.");
+      return;
+    }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-5xl w-[95vw] h-[92vh] p-0 flex flex-col gap-0">
+        <DialogHeader className="px-6 pt-5 pb-3 border-b border-border/60 flex-row items-center justify-between space-y-0">
+          <DialogTitle className="font-serif text-xl">Aperçu — {title}</DialogTitle>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={openInNewTab}>Ouvrir dans un onglet</Button>
+            <Button
+              size="sm"
+              className="bg-accent hover:bg-accent/90 text-accent-foreground"
+              onClick={printNow}
+            >
+              <Printer className="h-4 w-4 mr-1" /> Imprimer / Enregistrer en PDF
+            </Button>
+          </div>
+        </DialogHeader>
+        <div className="flex-1 min-h-0 bg-[#e9e6df] p-4 overflow-auto">
+          <iframe
+            ref={iframeRef}
+            title="Aperçu PDF"
+            srcDoc={html}
+            className="w-full h-full min-h-[600px] bg-white shadow-lg mx-auto"
+            style={{ maxWidth: 900 }}
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function FinancePage() {
@@ -282,6 +332,7 @@ function InvoicesTab() {
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
   const doSend = useServerFn(sendInvoiceEmail);
   const doPaid = useServerFn(markInvoicePaid);
 
@@ -371,7 +422,11 @@ function InvoicesTab() {
         .select("description,quantity,unit_price,total,position")
         .eq("invoice_id", inv.id)
         .order("position");
-      openInvoicePdf(inv, items ?? [], settings);
+      const label = inv.kind === "quote" ? "Devis" : inv.kind === "deposit" ? "Acompte" : "Facture";
+      setPreview({
+        html: buildInvoiceHtml(inv, items ?? [], settings),
+        title: `${label} ${inv.number ?? ""}`,
+      });
     } catch (e: any) {
       toast.error(e?.message ?? "Export impossible.");
     } finally {
@@ -459,6 +514,9 @@ function InvoicesTab() {
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
+      )}
+      {preview && (
+        <PdfPreviewDialog html={preview.html} title={preview.title} onClose={() => setPreview(null)} />
       )}
     </div>
   );
@@ -559,6 +617,7 @@ function InvoiceEditor({
   const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(isNew);
+  const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
 
   // Load existing lines
   useEffect(() => {
@@ -765,9 +824,8 @@ function InvoiceEditor({
               {!isNew && (
                 <Button
                   variant="outline"
-                  onClick={() =>
-                    openInvoicePdf(
-                      {
+                  onClick={() => {
+                    const inv = {
                         ...invoice,
                         subtotal,
                         tax_rate: taxRate,
@@ -777,17 +835,20 @@ function InvoiceEditor({
                         due_date: dueDate,
                         issue_date: issueDate,
                         kind: effectiveKind,
-                      },
-                      lines.map((l) => ({
+                    };
+                    const items = lines.map((l) => ({
                         description: l.description,
                         quantity: l.quantity,
                         unit_price: l.unit_price,
-                      })),
-                      settings ?? null,
-                    )
-                  }
+                    }));
+                    const label = effectiveKind === "quote" ? "Devis" : "Facture";
+                    setPreview({
+                      html: buildInvoiceHtml(inv, items, settings ?? null),
+                      title: `${label} ${invoice?.number ?? ""}`,
+                    });
+                  }}
                 >
-                  <Printer className="h-4 w-4 mr-1" /> Export PDF
+                  <Printer className="h-4 w-4 mr-1" /> Aperçu PDF
                 </Button>
               )}
               <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={saving} onClick={save}>
@@ -797,6 +858,9 @@ function InvoiceEditor({
           </div>
         )}
       </DialogContent>
+      {preview && (
+        <PdfPreviewDialog html={preview.html} title={preview.title} onClose={() => setPreview(null)} />
+      )}
     </Dialog>
   );
 }
