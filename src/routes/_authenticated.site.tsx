@@ -381,21 +381,48 @@ function SeoEditor({ page }: { page: string }) {
 }
 
 function Builder() {
-  const { data: sections } = useSuspenseQuery(sectionsQuery);
+  const [page, setPage] = useState<string>("home");
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Label className="text-xs uppercase tracking-widest text-muted-foreground">Page</Label>
+        <select
+          value={page}
+          onChange={(e) => setPage(e.target.value)}
+          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+        >
+          {BUILDER_PAGES.map((p) => (
+            <option key={p.page} value={p.page}>{p.label}</option>
+          ))}
+        </select>
+        <div className="text-xs text-muted-foreground">
+          Les sections ajoutées ici s'affichent au dessus du contenu de la page.
+        </div>
+      </div>
+      <Suspense fallback={<div className="text-sm text-muted-foreground">Chargement…</div>}>
+        <PageBuilder key={page} page={page} />
+      </Suspense>
+    </div>
+  );
+}
+
+function PageBuilder({ page }: { page: string }) {
+  const { data: sections } = useSuspenseQuery(sectionsQueryFor(page));
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Section | null>(null);
 
   async function refresh() {
-    await qc.invalidateQueries({ queryKey: ["page-sections", "home"] });
+    await qc.invalidateQueries({ queryKey: ["page-sections", page] });
+    await qc.invalidateQueries({ queryKey: ["public-page-sections", page] });
   }
 
   async function addBlock(type: string) {
     const def = BLOCK_LIBRARY.find((b) => b.type === type);
     if (!def) return;
-    const maxPos = sections.reduce((m, s) => Math.max(m, s.position), -1);
+    const maxPos = sections.reduce((m: number, s: Section) => Math.max(m, s.position), -1);
     const { data, error } = await (supabase as any)
       .from("page_sections")
-      .insert({ page: "home", position: maxPos + 1, block_type: type, data: def.defaults })
+      .insert({ page, position: maxPos + 1, block_type: type, data: def.defaults })
       .select()
       .single();
     if (error) return toast.error(error.message);
