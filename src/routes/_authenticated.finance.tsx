@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, Download, Trash2, FileText, ArrowRightCircle } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendInvoiceEmail, markInvoicePaid } from "@/lib/mail.functions";
@@ -382,7 +382,7 @@ function InvoiceEditor({
   const [loaded, setLoaded] = useState(isNew);
 
   // Load existing lines
-  useState(() => {
+  useEffect(() => {
     if (!invoice) return;
     (async () => {
       const { data: items } = await supabase
@@ -399,7 +399,8 @@ function InvoiceEditor({
       }
       setLoaded(true);
     })();
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const subtotal = lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.unit_price || 0), 0);
   const taxAmount = subtotal * (Number(taxRate) / 100);
