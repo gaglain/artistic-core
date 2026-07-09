@@ -8,11 +8,28 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Mail, Archive, MailOpen, RefreshCw } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Plus, Mail, Archive, MailOpen, RefreshCw, Paperclip, X } from "lucide-react";
+import { Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { replyInboundEmail } from "@/lib/mail.functions";
+import { RichTextEditor } from "@/components/rich-text-editor";
+
+type Attachment = { filename: string; contentBase64: string; contentType: string; size: number };
+const MAX_ATTACH_BYTES = 8 * 1024 * 1024;
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(r.error);
+    r.onload = () => {
+      const s = String(r.result || "");
+      const idx = s.indexOf(",");
+      resolve(idx >= 0 ? s.slice(idx + 1) : s);
+    };
+    r.readAsDataURL(file);
+  });
+}
 
 const inboxQuery = queryOptions({
   queryKey: ["inbound-emails"],
@@ -53,9 +70,11 @@ function InboxList() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<any>(null);
-  const [replyText, setReplyText] = useState("");
+  const [replyHtml, setReplyHtml] = useState("");
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sending, setSending] = useState(false);
   const [polling, setPolling] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const doReply = useServerFn(replyInboundEmail);
 
   async function poll() {
@@ -92,18 +111,55 @@ function InboxList() {
   }
 
   async function sendReply() {
-    if (!selected || !replyText.trim()) return;
+    const plain = replyHtml.replace(/<[^>]+>/g, "").trim();
+    if (!selected || !plain) return;
     setSending(true);
     try {
-      await doReply({ data: { inboundId: selected.id, message: replyText } });
+      await doReply({
+        data: {
+          inboundId: selected.id,
+          message: replyHtml,
+          isHtml: true,
+          attachments: attachments.map((a) => ({
+            filename: a.filename,
+            contentBase64: a.contentBase64,
+            contentType: a.contentType,
+          })),
+        },
+      });
       toast.success("Réponse envoyée.");
-      setReplyText("");
+      setReplyHtml("");
+      setAttachments([]);
       setSelected(null);
     } catch (e: any) {
       toast.error(e?.message ?? "Envoi impossible.");
     } finally {
       setSending(false);
     }
+  }
+
+  async function onPickFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    const next: Attachment[] = [...attachments];
+    for (const f of files) {
+      if (f.size > MAX_ATTACH_BYTES) {
+        toast.error(`${f.name} dépasse 8 Mo`);
+        continue;
+      }
+      const total = next.reduce((s, a) => s + a.size, 0) + f.size;
+      if (total > MAX_ATTACH_BYTES * 2) {
+        toast.error("Poids total des pièces jointes trop élevé.");
+        break;
+      }
+      const contentBase64 = await readFileAsBase64(f);
+      next.push({ filename: f.name, contentBase64, contentType: f.type || "application/octet-stream", size: f.size });
+    }
+    setAttachments(next);
+  }
+
+  function removeAttachment(i: number) {
+    setAttachments((a) => a.filter((_, idx) => idx !== i));
   }
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
@@ -191,37 +247,79 @@ function InboxList() {
       )}
 
       <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl w-[calc(100vw-1.5rem)] max-h-[92vh] overflow-y-auto p-4 sm:p-6">
           {selected && (
             <>
               <DialogHeader>
-                <DialogTitle className="font-serif text-2xl">{selected.subject || "(sans sujet)"}</DialogTitle>
+                <DialogTitle className="font-serif text-xl sm:text-2xl break-words pr-6">{selected.subject || "(sans sujet)"}</DialogTitle>
               </DialogHeader>
               <div className="space-y-3">
-                <div className="text-sm text-muted-foreground">
+                <div className="text-sm text-muted-foreground break-words">
                   De <span className="text-foreground">{selected.from_name || selected.from_email}</span> · {new Date(selected.received_at).toLocaleString("fr-FR")}
                 </div>
-                <div className="whitespace-pre-wrap text-sm border-t border-border/60 pt-4">{selected.body_text || "(aucun contenu texte)"}</div>
+                <div className="whitespace-pre-wrap break-words text-sm border-t border-border/60 pt-4 max-h-[40vh] overflow-y-auto">
+                  {selected.body_text || "(aucun contenu texte)"}
+                </div>
                 <div className="border-t border-border/60 pt-4 space-y-2">
                   <Label className="text-xs uppercase tracking-widest text-muted-foreground">Répondre</Label>
-                  <Textarea
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    rows={5}
+                  <RichTextEditor
+                    value={replyHtml}
+                    onChange={setReplyHtml}
                     placeholder={`Bonjour ${selected.from_name || ""},`}
+                    minHeight={160}
+                  />
+                  {attachments.length > 0 && (
+                    <ul className="flex flex-wrap gap-2 pt-1">
+                      {attachments.map((a, i) => (
+                        <li
+                          key={i}
+                          className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-secondary/40 px-2 py-1 text-xs"
+                        >
+                          <Paperclip className="h-3 w-3 text-muted-foreground shrink-0" />
+                          <span className="truncate max-w-[160px]">{a.filename}</span>
+                          <span className="text-muted-foreground">
+                            {(a.size / 1024).toFixed(0)} Ko
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeAttachment(i)}
+                            className="text-muted-foreground hover:text-foreground"
+                            aria-label="Retirer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={onPickFiles}
                   />
                 </div>
-                <div className="flex justify-between pt-2">
-                  <Button variant="outline" size="sm" onClick={() => archive(selected.id)}>
-                    <Archive className="h-4 w-4 mr-1" /> Archiver
-                  </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={() => archive(selected.id)}>
+                      <Archive className="h-4 w-4 mr-1" /> Archiver
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Paperclip className="h-4 w-4 mr-1" /> Pièce jointe
+                    </Button>
+                  </div>
                   <Button
                     size="sm"
-                    disabled={sending || !replyText.trim()}
+                    disabled={sending || !replyHtml.replace(/<[^>]+>/g, "").trim()}
                     onClick={sendReply}
                     className="bg-accent hover:bg-accent/90 text-accent-foreground"
                   >
-                    {sending ? "Envoi…" : "Envoyer la réponse"}
+                    {sending ? "Envoi…" : "Envoyer"}
                   </Button>
                 </div>
               </div>
