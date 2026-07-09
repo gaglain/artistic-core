@@ -8,8 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Download } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Plus, Download, Trash2, FileText, ArrowRightCircle } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendInvoiceEmail, markInvoicePaid } from "@/lib/mail.functions";
@@ -40,8 +40,33 @@ export const Route = createFileRoute("/_authenticated/finance")({
 });
 
 const euros = (n: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(n);
-const STATUSES = ["draft", "sent", "viewed", "paid", "overdue"];
-const STATUS_LABEL: Record<string, string> = { draft: "Brouillon", sent: "Envoyé", viewed: "Vu", paid: "Payé", overdue: "Retard" };
+const STATUS_LABEL: Record<string, string> = {
+  draft: "Brouillon",
+  to_send: "À envoyer",
+  sent: "Envoyé",
+  pending: "En attente",
+  accepted: "Validé",
+  refused: "Refusé",
+  viewed: "Vu",
+  paid: "Payé",
+  overdue: "Retard",
+};
+const QUOTE_STATUSES = ["draft", "to_send", "sent", "pending", "accepted", "refused"];
+const INVOICE_STATUSES = ["draft", "to_send", "sent", "viewed", "paid", "overdue"];
+const STATUS_TONE: Record<string, string> = {
+  draft: "bg-muted text-muted-foreground",
+  to_send: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  sent: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+  pending: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
+  accepted: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  refused: "bg-red-500/15 text-red-700 dark:text-red-400",
+  viewed: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+  paid: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  overdue: "bg-red-500/15 text-red-700 dark:text-red-400",
+};
+
+type LineDraft = { description: string; quantity: number; unit_price: number };
+const emptyLine = (): LineDraft => ({ description: "", quantity: 1, unit_price: 0 });
 
 function FinancePage() {
   return (
@@ -96,7 +121,8 @@ function InvoicesTab() {
   const { data } = useSuspenseQuery(invoicesQuery);
   const { data: clients } = useSuspenseQuery(clientsListQuery);
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
   const [busy, setBusy] = useState<string | null>(null);
   const doSend = useServerFn(sendInvoiceEmail);
   const doPaid = useServerFn(markInvoicePaid);
@@ -126,24 +152,43 @@ function InvoicesTab() {
     }
   }
 
-  async function create(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const total = Number(form.get("total") || 0);
-    const number = `${form.get("kind") === "quote" ? "D" : "F"}-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    const { error } = await supabase.from("invoices").insert({
-      number,
-      kind: String(form.get("kind") || "invoice"),
-      client_id: String(form.get("client_id") || "") || null,
-      status: "draft",
-      subtotal: total,
-      total,
-      due_date: form.get("due_date") ? String(form.get("due_date")) : null,
-    });
+  async function changeStatus(id: string, status: string) {
+    const { error } = await supabase.from("invoices").update({ status }).eq("id", id);
     if (error) return toast.error(error.message);
-    toast.success("Créé.");
-    setOpen(false);
+    toast.success("Statut mis à jour.");
     qc.invalidateQueries({ queryKey: ["invoices"] });
+  }
+
+  async function convertToInvoice(quote: any) {
+    setBusy(quote.id);
+    try {
+      const number = `F-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const { data: inv, error } = await supabase.from("invoices").insert({
+        number,
+        kind: "invoice",
+        client_id: quote.client_id,
+        project_id: quote.project_id,
+        status: "to_send",
+        subtotal: quote.subtotal,
+        tax_rate: quote.tax_rate,
+        tax_amount: quote.tax_amount,
+        total: quote.total,
+        currency: quote.currency,
+        notes: quote.notes,
+      }).select("id").single();
+      if (error) throw error;
+      // Copy items
+      const { data: items } = await supabase.from("invoice_items").select("description,quantity,unit_price,total,position").eq("invoice_id", quote.id);
+      if (items && items.length > 0) {
+        await supabase.from("invoice_items").insert(items.map((it: any) => ({ ...it, invoice_id: inv.id })));
+      }
+      toast.success("Facture créée depuis le devis.");
+      qc.invalidateQueries({ queryKey: ["invoices"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Impossible.");
+    } finally {
+      setBusy(null);
+    }
   }
 
   function exportCsv() {
@@ -164,36 +209,8 @@ function InvoicesTab() {
     <div className="space-y-4">
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" onClick={exportCsv}><Download className="h-4 w-4 mr-1" /> Export Indy (CSV)</Button>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground"><Plus className="h-4 w-4 mr-1" /> Nouveau</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle className="font-serif text-2xl">Devis ou facture</DialogTitle></DialogHeader>
-            <form onSubmit={create} className="space-y-4">
-              <div>
-                <Label>Type</Label>
-                <select name="kind" defaultValue="invoice" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
-                  <option value="quote">Devis</option>
-                  <option value="invoice">Facture</option>
-                  <option value="deposit">Acompte</option>
-                </select>
-              </div>
-              <div>
-                <Label>Client</Label>
-                <select name="client_id" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
-                  <option value="">—</option>
-                  {clients.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><Label>Montant HT</Label><Input name="total" type="number" step="0.01" required /></div>
-                <div><Label>Échéance</Label><Input name="due_date" type="date" /></div>
-              </div>
-              <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">Créer</Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <Button size="sm" variant="outline" onClick={() => setCreating("quote")}><Plus className="h-4 w-4 mr-1" /> Devis</Button>
+        <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground" onClick={() => setCreating("invoice")}><Plus className="h-4 w-4 mr-1" /> Facture</Button>
       </div>
       {data.length === 0 ? (
         <div className="p-12 text-center border border-dashed rounded-lg text-muted-foreground">Aucune facture pour l'instant.</div>
@@ -214,30 +231,34 @@ function InvoicesTab() {
             <tbody className="divide-y divide-border/60">
               {data.map((i: any) => (
                 <tr key={i.id} className="hover:bg-secondary/30">
-                  <td className="px-4 py-3 font-mono text-xs">{i.number}</td>
-                  <td className="px-4 py-3">{i.kind}</td>
+                  <td className="px-4 py-3 font-mono text-xs">
+                    <button className="hover:underline" onClick={() => setEditing(i)}>{i.number}</button>
+                  </td>
+                  <td className="px-4 py-3 capitalize">{i.kind === "quote" ? "Devis" : i.kind === "deposit" ? "Acompte" : "Facture"}</td>
                   <td className="px-4 py-3">{i.client?.name ?? "—"}</td>
-                  <td className="px-4 py-3"><Badge variant="secondary">{STATUS_LABEL[i.status] ?? i.status}</Badge></td>
+                  <td className="px-4 py-3">
+                    <select
+                      value={i.status}
+                      onChange={(e) => changeStatus(i.id, e.target.value)}
+                      className={`text-xs rounded-md px-2 py-1 border-0 ${STATUS_TONE[i.status] ?? "bg-muted"}`}
+                    >
+                      {(i.kind === "quote" ? QUOTE_STATUSES : INVOICE_STATUSES).map((s) => (
+                        <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+                      ))}
+                    </select>
+                  </td>
                   <td className="px-4 py-3 text-muted-foreground">{new Date(i.issue_date).toLocaleDateString("fr-FR")}</td>
                   <td className="px-4 py-3 text-right font-medium">{euros(Number(i.total))}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy === i.id || !i.client_id}
-                      onClick={() => sendToClient(i.id)}
-                    >
-                      Envoyer
-                    </Button>
-                    {i.status !== "paid" && i.kind !== "quote" && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy === i.id}
-                        onClick={() => markPaid(i.id)}
-                      >
-                        Payée
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(i)} title="Détails"><FileText className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" disabled={busy === i.id || !i.client_id} onClick={() => sendToClient(i.id)}>Envoyer</Button>
+                    {i.kind === "quote" && i.status === "accepted" && (
+                      <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => convertToInvoice(i)} title="Convertir en facture">
+                        <ArrowRightCircle className="h-4 w-4 mr-1" /> En facture
                       </Button>
+                    )}
+                    {i.status !== "paid" && i.kind !== "quote" && (
+                      <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => markPaid(i.id)}>Payée</Button>
                     )}
                   </td>
                 </tr>
@@ -245,6 +266,22 @@ function InvoicesTab() {
             </tbody>
           </table>
         </div>
+      )}
+      {creating && (
+        <InvoiceEditor
+          kind={creating}
+          clients={clients}
+          onClose={() => setCreating(null)}
+          onSaved={() => { setCreating(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
+        />
+      )}
+      {editing && (
+        <InvoiceEditor
+          invoice={editing}
+          clients={clients}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
+        />
       )}
     </div>
   );
@@ -316,5 +353,243 @@ function ExpensesTab() {
         </div>
       )}
     </div>
+  );
+}
+
+function InvoiceEditor({
+  invoice,
+  kind,
+  clients,
+  onClose,
+  onSaved,
+}: {
+  invoice?: any;
+  kind?: "quote" | "invoice";
+  clients: any[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const isNew = !invoice;
+  const effectiveKind = invoice?.kind ?? kind ?? "invoice";
+  const [clientId, setClientId] = useState<string>(invoice?.client_id ?? "");
+  const [notes, setNotes] = useState<string>(invoice?.notes ?? "");
+  const [dueDate, setDueDate] = useState<string>(invoice?.due_date ?? "");
+  const [issueDate, setIssueDate] = useState<string>(invoice?.issue_date ?? new Date().toISOString().slice(0, 10));
+  const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? 0));
+  const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
+  const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
+  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(isNew);
+
+  // Load existing lines
+  useEffect(() => {
+    if (!invoice) return;
+    (async () => {
+      const { data: items } = await supabase
+        .from("invoice_items")
+        .select("description,quantity,unit_price,position")
+        .eq("invoice_id", invoice.id)
+        .order("position");
+      if (items && items.length > 0) {
+        setLines(items.map((it: any) => ({
+          description: it.description,
+          quantity: Number(it.quantity),
+          unit_price: Number(it.unit_price),
+        })));
+      }
+      setLoaded(true);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const subtotal = lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.unit_price || 0), 0);
+  const taxAmount = subtotal * (Number(taxRate) / 100);
+  const total = subtotal + taxAmount;
+
+  function updateLine(idx: number, patch: Partial<LineDraft>) {
+    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
+  }
+  function addLine() {
+    setLines((prev) => [...prev, emptyLine()]);
+  }
+  function removeLine(idx: number) {
+    setLines((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const payload = {
+        kind: effectiveKind,
+        client_id: clientId || null,
+        status,
+        subtotal,
+        tax_rate: taxRate,
+        tax_amount: taxAmount,
+        total,
+        notes: notes || null,
+        due_date: dueDate || null,
+        issue_date: issueDate || new Date().toISOString().slice(0, 10),
+      };
+      let invoiceId = invoice?.id;
+      if (isNew) {
+        const number = `${effectiveKind === "quote" ? "D" : "F"}-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+        const { data: created, error } = await supabase.from("invoices").insert({ ...payload, number }).select("id").single();
+        if (error) throw error;
+        invoiceId = created.id;
+      } else {
+        const { error } = await supabase.from("invoices").update(payload).eq("id", invoice.id);
+        if (error) throw error;
+        await supabase.from("invoice_items").delete().eq("invoice_id", invoice.id);
+      }
+      const validLines = lines.filter((l) => l.description.trim().length > 0);
+      if (validLines.length > 0) {
+        const { error: itemErr } = await supabase.from("invoice_items").insert(
+          validLines.map((l, i) => ({
+            invoice_id: invoiceId,
+            description: l.description,
+            quantity: l.quantity,
+            unit_price: l.unit_price,
+            total: Number(l.quantity) * Number(l.unit_price),
+            position: i,
+          })),
+        );
+        if (itemErr) throw itemErr;
+      }
+      toast.success(isNew ? "Créé." : "Enregistré.");
+      onSaved();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erreur.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const statuses = effectiveKind === "quote" ? QUOTE_STATUSES : INVOICE_STATUSES;
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-2xl">
+            {isNew ? (effectiveKind === "quote" ? "Nouveau devis" : "Nouvelle facture") : `${effectiveKind === "quote" ? "Devis" : "Facture"} ${invoice?.number ?? ""}`}
+          </DialogTitle>
+        </DialogHeader>
+        {!loaded ? (
+          <div className="py-12 text-center text-muted-foreground">Chargement…</div>
+        ) : (
+          <div className="space-y-5">
+            <div className="grid md:grid-cols-3 gap-3">
+              <div>
+                <Label>Client</Label>
+                <select
+                  value={clientId}
+                  onChange={(e) => setClientId(e.target.value)}
+                  className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                >
+                  <option value="">—</option>
+                  {clients.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <Label>Émission</Label>
+                <Input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
+              </div>
+              <div>
+                <Label>Échéance</Label>
+                <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </div>
+            </div>
+
+            <div>
+              <Label>Statut</Label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              >
+                {statuses.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <Label>Lignes</Label>
+                <Button size="sm" variant="ghost" onClick={addLine}><Plus className="h-3.5 w-3.5 mr-1" /> Ajouter</Button>
+              </div>
+              <div className="border border-border/60 rounded-md overflow-hidden">
+                <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
+                  <div className="col-span-6">Description</div>
+                  <div className="col-span-1 text-right">Qté</div>
+                  <div className="col-span-2 text-right">PU HT</div>
+                  <div className="col-span-2 text-right">Total</div>
+                  <div className="col-span-1"></div>
+                </div>
+                {lines.map((l, i) => (
+                  <div key={i} className="grid grid-cols-12 gap-2 px-3 py-2 border-t border-border/60 items-center">
+                    <div className="col-span-6">
+                      <Input value={l.description} onChange={(e) => updateLine(i, { description: e.target.value })} placeholder="Description de la prestation…" />
+                    </div>
+                    <div className="col-span-1">
+                      <Input type="number" step="0.01" value={l.quantity} onChange={(e) => updateLine(i, { quantity: Number(e.target.value) })} className="text-right" />
+                    </div>
+                    <div className="col-span-2">
+                      <Input type="number" step="0.01" value={l.unit_price} onChange={(e) => updateLine(i, { unit_price: Number(e.target.value) })} className="text-right" />
+                    </div>
+                    <div className="col-span-2 text-right text-sm font-medium">{euros(Number(l.quantity) * Number(l.unit_price))}</div>
+                    <div className="col-span-1 text-right">
+                      <Button size="sm" variant="ghost" onClick={() => removeLine(i)} disabled={lines.length === 1}>
+                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              <div>
+                <Label>Notes / conditions</Label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={4}
+                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+                  placeholder="Conditions de paiement, mentions légales…"
+                />
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Sous-total HT</span>
+                  <span className="font-medium">{euros(subtotal)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm gap-2">
+                  <span className="text-muted-foreground">TVA</span>
+                  <div className="flex items-center gap-1">
+                    <Input type="number" step="0.1" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} className="w-20 h-8 text-right" />
+                    <span className="text-muted-foreground">%</span>
+                  </div>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Montant TVA</span>
+                  <span>{euros(taxAmount)}</span>
+                </div>
+                <div className="flex justify-between text-base font-serif pt-2 border-t border-border/60">
+                  <span>Total TTC</span>
+                  <span>{euros(total)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={onClose}>Annuler</Button>
+              <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={saving} onClick={save}>
+                {saving ? "…" : isNew ? "Créer" : "Enregistrer"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
