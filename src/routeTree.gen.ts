@@ -33,6 +33,7 @@ import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated.cr
 import { Route as AuthenticatedContentRouteImport } from './routes/_authenticated.content'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated.clients.$id'
 import { Route as ApiPublicSiteImageSplatRouteImport } from './routes/api/public/site-image.$'
+import { Route as ApiPublicFirebaseConfigJsonRouteImport } from './routes/api/public/firebase-config.json'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
@@ -153,6 +154,12 @@ const ApiPublicSiteImageSplatRoute = ApiPublicSiteImageSplatRouteImport.update({
   path: '/api/public/site-image/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicFirebaseConfigJsonRoute =
+  ApiPublicFirebaseConfigJsonRouteImport.update({
+    id: '/api/public/firebase-config/json',
+    path: '/api/public/firebase-config/json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -177,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRoutesByTo {
@@ -202,6 +210,7 @@ export interface FileRoutesByTo {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRoutesById {
@@ -229,6 +238,7 @@ export interface FileRoutesById {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/_authenticated/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRouteTypes {
@@ -256,6 +266,7 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/clients/$id'
+    | '/api/public/firebase-config/json'
     | '/api/public/site-image/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -281,6 +292,7 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/clients/$id'
+    | '/api/public/firebase-config/json'
     | '/api/public/site-image/$'
   id:
     | '__root__'
@@ -307,6 +319,7 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/_authenticated/clients/$id'
+    | '/api/public/firebase-config/json'
     | '/api/public/site-image/$'
   fileRoutesById: FileRoutesById
 }
@@ -321,6 +334,7 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   PortalClientIdRoute: typeof PortalClientIdRoute
+  ApiPublicFirebaseConfigJsonRoute: typeof ApiPublicFirebaseConfigJsonRoute
   ApiPublicSiteImageSplatRoute: typeof ApiPublicSiteImageSplatRoute
 }
 
@@ -494,6 +508,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSiteImageSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/firebase-config/json': {
+      id: '/api/public/firebase-config/json'
+      path: '/api/public/firebase-config/json'
+      fullPath: '/api/public/firebase-config/json'
+      preLoaderRoute: typeof ApiPublicFirebaseConfigJsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -554,6 +575,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   PortalClientIdRoute: PortalClientIdRoute,
+  ApiPublicFirebaseConfigJsonRoute: ApiPublicFirebaseConfigJsonRoute,
   ApiPublicSiteImageSplatRoute: ApiPublicSiteImageSplatRoute,
 }
 export const routeTree = rootRouteImport
