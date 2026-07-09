@@ -1,0 +1,31 @@
+name: Inbox IMAP poll
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: inbox-poll
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install deps
+        run: npm install --no-save imapflow mailparser
+      - name: Poll IMAP and forward to Lovable
+        env:
+          IMAP_HOST: ${{ secrets.INFOMANIAK_IMAP_HOST }}
+          IMAP_PORT: ${{ secrets.INFOMANIAK_IMAP_PORT }}
+          IMAP_USER: ${{ secrets.INFOMANIAK_SMTP_USER }}
+          IMAP_PASS: ${{ secrets.INFOMANIAK_SMTP_PASSWORD }}
+          INGEST_URL: ${{ secrets.INBOX_INGEST_URL }}
+          INGEST_SECRET: ${{ secrets.INBOX_INGEST_SECRET }}
+        run: node .github/workflows/inbox-poll.mjs
