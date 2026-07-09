@@ -617,6 +617,7 @@ function InvoiceEditor({
   const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(isNew);
+  const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
 
   // Load existing lines
   useEffect(() => {
@@ -823,9 +824,8 @@ function InvoiceEditor({
               {!isNew && (
                 <Button
                   variant="outline"
-                  onClick={() =>
-                    openInvoicePdf(
-                      {
+                  onClick={() => {
+                    const inv = {
                         ...invoice,
                         subtotal,
                         tax_rate: taxRate,
@@ -835,17 +835,20 @@ function InvoiceEditor({
                         due_date: dueDate,
                         issue_date: issueDate,
                         kind: effectiveKind,
-                      },
-                      lines.map((l) => ({
+                    };
+                    const items = lines.map((l) => ({
                         description: l.description,
                         quantity: l.quantity,
                         unit_price: l.unit_price,
-                      })),
-                      settings ?? null,
-                    )
-                  }
+                    }));
+                    const label = effectiveKind === "quote" ? "Devis" : "Facture";
+                    setPreview({
+                      html: buildInvoiceHtml(inv, items, settings ?? null),
+                      title: `${label} ${invoice?.number ?? ""}`,
+                    });
+                  }}
                 >
-                  <Printer className="h-4 w-4 mr-1" /> Export PDF
+                  <Printer className="h-4 w-4 mr-1" /> Aperçu PDF
                 </Button>
               )}
               <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={saving} onClick={save}>
@@ -855,6 +858,9 @@ function InvoiceEditor({
           </div>
         )}
       </DialogContent>
+      {preview && (
+        <PdfPreviewDialog html={preview.html} title={preview.title} onClose={() => setPreview(null)} />
+      )}
     </Dialog>
   );
 }
