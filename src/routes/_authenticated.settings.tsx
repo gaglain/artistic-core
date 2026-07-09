@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { saveMyPushToken } from "@/lib/push.functions";
+import { sendTestEmail } from "@/lib/mail.functions";
 import { ensurePushSupported, registerPushToken } from "@/integrations/firebase/messaging";
 import { Switch } from "@/components/ui/switch";
 
@@ -50,6 +51,22 @@ function SettingsPage() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [userId, setUserId] = useState<string | null>(null);
   const savePushToken = useServerFn(saveMyPushToken);
+  const sendTest = useServerFn(sendTestEmail);
+  const [testBusy, setTestBusy] = useState(false);
+  const [testTo, setTestTo] = useState("");
+
+  async function sendTestNow() {
+    if (!testTo) return toast.error("Renseigne un email destinataire.");
+    setTestBusy(true);
+    try {
+      await sendTest({ data: { to: testTo } });
+      toast.success(`Email de test envoyé à ${testTo}.`);
+    } catch (e: any) {
+      toast.error(e?.message || "Envoi impossible.");
+    } finally {
+      setTestBusy(false);
+    }
+  }
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -155,6 +172,30 @@ function SettingsPage() {
       </div>
 
       <div className="mt-8 space-y-4">
+        <Card>
+          <CardHeader><CardTitle className="font-serif">Email (SMTP Infomaniak)</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Envoi via <strong>laurent@gaglain.fr</strong> (SMTP Infomaniak). Teste la configuration en envoyant un email à ton adresse.
+            </p>
+            <div className="flex gap-2">
+              <Input
+                type="email"
+                placeholder="destinataire@exemple.com"
+                value={testTo}
+                onChange={(e) => setTestTo(e.target.value)}
+              />
+              <Button
+                onClick={sendTestNow}
+                disabled={testBusy}
+                className="bg-accent hover:bg-accent/90 text-accent-foreground shrink-0"
+              >
+                {testBusy ? "Envoi…" : "Envoyer un test"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader><CardTitle className="font-serif">Notifications push</CardTitle></CardHeader>
           <CardContent className="space-y-3">
