@@ -822,6 +822,9 @@ function FooterSettings() {
   const [copyright, setCopyright] = useState<string>("");
   const [signature, setSignature] = useState<string>("");
   const [columns, setColumns] = useState<FooterColumn[]>([]);
+  const [linkedin, setLinkedin] = useState<string>("");
+  const [facebook, setFacebook] = useState<string>("");
+  const [instagram, setInstagram] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -830,6 +833,9 @@ function FooterSettings() {
       setTagline(d?.tagline ?? "");
       setCopyright(d?.copyright ?? "");
       setSignature(d?.signature ?? "");
+      setLinkedin(d?.linkedin_url ?? "");
+      setFacebook(d?.facebook_url ?? "");
+      setInstagram(d?.instagram_url ?? "");
       let cols: FooterColumn[] = DEFAULT_FOOTER_COLUMNS;
       if (d?.columns_json) {
         try {
@@ -863,6 +869,9 @@ function FooterSettings() {
         tagline,
         copyright,
         signature,
+        linkedin_url: linkedin,
+        facebook_url: facebook,
+        instagram_url: instagram,
         columns_json: JSON.stringify(columns),
       });
       await qc.invalidateQueries({ queryKey: ["site-content"] });
@@ -879,6 +888,15 @@ function FooterSettings() {
         <div className="grid md:grid-cols-2 gap-4">
           <FieldText label="Mention copyright (ex : © 2026 Studio OS)" value={copyright} onChange={setCopyright} />
           <FieldText label="Signature à droite" value={signature} onChange={setSignature} />
+        </div>
+
+        <div className="space-y-3">
+          <h3 className="font-serif text-lg">Réseaux sociaux</h3>
+          <div className="grid md:grid-cols-3 gap-4">
+            <FieldText label="LinkedIn (URL)" value={linkedin} onChange={setLinkedin} />
+            <FieldText label="Facebook (URL)" value={facebook} onChange={setFacebook} />
+            <FieldText label="Instagram (URL)" value={instagram} onChange={setInstagram} />
+          </div>
         </div>
 
         <div className="space-y-4">
