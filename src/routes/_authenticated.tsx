@@ -4,6 +4,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { NotificationBell } from "@/components/notification-bell";
 import { InboxBell } from "@/components/inbox-bell";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -26,6 +27,7 @@ function AuthenticatedLayout() {
           <header className="h-14 flex items-center justify-between border-b border-border/60 px-4 sticky top-0 bg-background/90 backdrop-blur z-30">
             <SidebarTrigger />
             <div className="flex items-center gap-2">
+              <ThemeToggle />
               <InboxBell />
               <NotificationBell />
             </div>

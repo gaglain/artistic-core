@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { ThemeProvider } from "@/lib/use-theme";
 import { globalBrandQueryOptions, globalSeoQueryOptions, faviconUrl, brandImageUrl, organizationJsonLd, webSiteJsonLd } from "@/lib/seo-content";
 
 import "@fontsource/instrument-serif/400.css";
@@ -157,8 +158,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
-      <Toaster position="top-right" />
+      <ThemeProvider>
+        <Outlet />
+        <Toaster position="top-right" />
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useSiteContent, pick } from "@/lib/use-site-content";
 import { imageUrl } from "@/lib/site-blocks";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const defaultNav = [
   { to: "/", label: "Accueil" },
@@ -50,6 +51,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           <Button asChild variant="ghost" size="sm">
             <Link to="/auth">Connexion</Link>
           </Button>
