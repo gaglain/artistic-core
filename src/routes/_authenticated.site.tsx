@@ -17,22 +17,32 @@ import { toast } from "sonner";
 import { BLOCK_LIBRARY, type Section, imageUrl } from "@/lib/site-blocks";
 import { computeSeoScore, type SeoData, type BrandData } from "@/lib/seo-content";
 
-const sectionsQuery = queryOptions({
-  queryKey: ["page-sections", "home"],
-  queryFn: async () => {
-    const { data } = await (supabase as any)
-      .from("page_sections")
-      .select("*")
-      .eq("page", "home")
-      .order("position", { ascending: true });
-    return (data ?? []) as Section[];
-  },
-});
+const sectionsQueryFor = (page: string) =>
+  queryOptions({
+    queryKey: ["page-sections", page],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from("page_sections")
+        .select("*")
+        .eq("page", page)
+        .order("position", { ascending: true });
+      return (data ?? []) as Section[];
+    },
+  });
+
+const BUILDER_PAGES: Array<{ page: string; label: string }> = [
+  { page: "home", label: "Accueil" },
+  { page: "about", label: "À propos" },
+  { page: "services", label: "Services" },
+  { page: "portfolio", label: "Portfolio" },
+  { page: "contact", label: "Contact" },
+  { page: "legal", label: "Mentions légales" },
+];
 
 export const Route = createFileRoute("/_authenticated/site")({
   head: () => ({ meta: [{ title: "Site vitrine (CMS) — Studio OS" }] }),
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(sectionsQuery);
+    await context.queryClient.ensureQueryData(sectionsQueryFor("home"));
   },
   component: SitePage,
 });
@@ -58,6 +68,7 @@ function SitePage() {
           <TabsTrigger value="nav">Menu</TabsTrigger>
           <TabsTrigger value="seo">SEO</TabsTrigger>
           <TabsTrigger value="sections">Sections</TabsTrigger>
+          <TabsTrigger value="footer">Pied de page</TabsTrigger>
         </TabsList>
         <TabsContent value="general" className="mt-6">
           <BrandSettings />
@@ -70,6 +81,9 @@ function SitePage() {
         </TabsContent>
         <TabsContent value="sections" className="mt-6">
           <Suspense fallback={null}><Builder /></Suspense>
+        </TabsContent>
+        <TabsContent value="footer" className="mt-6">
+          <FooterSettings />
         </TabsContent>
       </Tabs>
     </div>
