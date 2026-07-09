@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Inbox,
   Palette,
+  Bell,
 } from "lucide-react";
 import {
   Sidebar,
@@ -35,6 +36,7 @@ import { imageUrl } from "@/lib/site-blocks";
 const workspace = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Inbox", url: "/inbox", icon: Inbox },
+  { title: "Notifications", url: "/notifications", icon: Bell },
   { title: "CRM", url: "/crm", icon: Users },
   { title: "Projets", url: "/projects", icon: FolderKanban },
   { title: "Tâches", url: "/tasks", icon: ListChecks },
