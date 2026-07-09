@@ -63,8 +63,8 @@ export async function sendMail(input: SendMailInput) {
         text,
         attachments: input.attachments?.map((a) => ({
           filename: a.filename,
-          content: base64ToUint8Array(a.contentBase64),
-          contentType: a.contentType,
+          content: a.contentBase64,
+          mimeType: a.contentType,
         })),
       });
     } finally {
