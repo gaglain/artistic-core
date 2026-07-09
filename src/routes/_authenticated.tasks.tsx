@@ -460,6 +460,73 @@ function TasksModule() {
       </Tabs>
 
       <TaskDetailDialog task={detailTask} onClose={() => setDetailTask(null)} projects={projects} />
+
+      {selected.size > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-card border border-border shadow-lg rounded-full px-4 py-2 flex items-center gap-3">
+          <span className="text-sm font-medium">{selected.size} sélectionnée{selected.size > 1 ? "s" : ""}</span>
+          <div className="h-4 w-px bg-border" />
+          <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)} disabled={bulkBusy}>Modifier</Button>
+          <Button size="sm" variant="outline" onClick={bulkDelete} disabled={bulkBusy} className="text-destructive hover:text-destructive">
+            <Trash2 className="h-3.5 w-3.5 mr-1" /> Supprimer
+          </Button>
+          <Button size="sm" variant="ghost" onClick={clearSelection} disabled={bulkBusy}>Annuler</Button>
+        </div>
+      )}
+
+      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl">Modifier {selected.size} tâche(s)</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={bulkApply} className="space-y-4">
+            <p className="text-xs text-muted-foreground">Laisse « Conserver » pour ne pas toucher au champ.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Statut</Label>
+                <select name="status" defaultValue="" className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                  <option value="">Conserver</option>
+                  {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                </select>
+              </div>
+              <div>
+                <Label>Priorité</Label>
+                <select name="priority" defaultValue="" className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                  <option value="">Conserver</option>
+                  <option value="low">Basse</option>
+                  <option value="normal">Normale</option>
+                  <option value="high">Haute</option>
+                  <option value="urgent">Urgente</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <Label>Projet</Label>
+              <select name="project_id" defaultValue="__keep__" className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                <option value="__keep__">Conserver</option>
+                <option value="">— Aucun —</option>
+                {projects.map((p: any) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Échéance</Label>
+                <Input name="due_date" type="date" />
+                <p className="text-[10px] text-muted-foreground mt-1">Vide = conserver.</p>
+              </div>
+              <div>
+                <Label>Taux €/h</Label>
+                <Input name="hourly_rate" type="number" min={0} step={1} placeholder="Conserver" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setBulkOpen(false)} disabled={bulkBusy}>Annuler</Button>
+              <Button type="submit" disabled={bulkBusy} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                {bulkBusy ? "Application…" : "Appliquer"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
