@@ -740,6 +740,8 @@ function CalendarView({ tasks, onOpen }: { tasks: any[]; onOpen: (t: any) => voi
 function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClose: () => void; projects: any[] }) {
   const qc = useQueryClient();
   const open = !!task;
+  const [descHtml, setDescHtml] = useState<string>("");
+  useEffect(() => { setDescHtml(task?.description ?? ""); }, [task?.id]);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -808,7 +810,11 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
 
         <form onSubmit={save} className="space-y-4">
           <div><Label htmlFor="d-title">Titre</Label><Input id="d-title" name="title" defaultValue={task.title} required /></div>
-          <div><Label htmlFor="d-desc">Description</Label><Textarea id="d-desc" name="description" rows={3} defaultValue={task.description ?? ""} /></div>
+          <div>
+            <Label>Description</Label>
+            <RichTextEditor value={descHtml} onChange={setDescHtml} />
+            <input type="hidden" name="description" value={descHtml} />
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="d-project">Projet</Label>
