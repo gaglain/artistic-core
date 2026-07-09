@@ -5,7 +5,15 @@ export interface SendMailInput {
   text?: string;
   replyTo?: string;
   fromName?: string;
+  attachments?: MailAttachment[];
 }
+
+export interface MailAttachment {
+  filename: string;
+  contentBase64: string;
+  contentType?: string;
+}
+
 
 // Cloudflare Workers exposes `navigator.userAgent === "Cloudflare-Workers"`.
 function isWorkersRuntime(): boolean {
@@ -47,6 +55,11 @@ export async function sendMail(input: SendMailInput) {
         subject: input.subject,
         html: input.html,
         text,
+        attachments: input.attachments?.map((a) => ({
+          filename: a.filename,
+          content: a.contentBase64,
+          mimeType: a.contentType,
+        })),
       });
     } finally {
       await mailer.close().catch(() => {});
@@ -69,6 +82,11 @@ export async function sendMail(input: SendMailInput) {
     subject: input.subject,
     html: input.html,
     text,
+    attachments: input.attachments?.map((a) => ({
+      filename: a.filename,
+      content: Buffer.from(a.contentBase64, "base64"),
+      contentType: a.contentType,
+    })),
   });
 }
 
