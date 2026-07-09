@@ -5,13 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Trash2, Clock, Timer, ArrowUp, ArrowDown } from "lucide-react";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { NotionImportDialog } from "@/components/notion-import-dialog";
 
@@ -96,6 +97,7 @@ function TasksModule() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [createDesc, setCreateDesc] = useState("");
 
   const filtered = useMemo(() => {
     const now = new Date();
@@ -270,6 +272,7 @@ function TasksModule() {
     if (error) return toast.error(error.message);
     toast.success("Tâche créée.");
     setCreateOpen(false);
+    setCreateDesc("");
     qc.invalidateQueries({ queryKey: ["tasks"] });
   }
 
@@ -406,7 +409,11 @@ function TasksModule() {
               <DialogHeader><DialogTitle className="font-serif text-2xl">Nouvelle tâche</DialogTitle></DialogHeader>
               <form onSubmit={create} className="space-y-4">
                 <div><Label htmlFor="t-title">Titre</Label><Input id="t-title" name="title" required /></div>
-                <div><Label htmlFor="t-desc">Description</Label><Textarea id="t-desc" name="description" rows={3} /></div>
+                <div>
+                  <Label>Description</Label>
+                  <RichTextEditor value={createDesc} onChange={setCreateDesc} />
+                  <input type="hidden" name="description" value={createDesc} />
+                </div>
                 <div>
                   <Label htmlFor="t-project">Projet</Label>
                   <select id="t-project" name="project_id" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
@@ -733,6 +740,8 @@ function CalendarView({ tasks, onOpen }: { tasks: any[]; onOpen: (t: any) => voi
 function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClose: () => void; projects: any[] }) {
   const qc = useQueryClient();
   const open = !!task;
+  const [descHtml, setDescHtml] = useState<string>("");
+  useEffect(() => { setDescHtml(task?.description ?? ""); }, [task?.id]);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -801,7 +810,11 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
 
         <form onSubmit={save} className="space-y-4">
           <div><Label htmlFor="d-title">Titre</Label><Input id="d-title" name="title" defaultValue={task.title} required /></div>
-          <div><Label htmlFor="d-desc">Description</Label><Textarea id="d-desc" name="description" rows={3} defaultValue={task.description ?? ""} /></div>
+          <div>
+            <Label>Description</Label>
+            <RichTextEditor value={descHtml} onChange={setDescHtml} />
+            <input type="hidden" name="description" value={descHtml} />
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="d-project">Projet</Label>
