@@ -73,6 +73,131 @@ function mapStatus(v: string | null): string {
   return "todo";
 }
 
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function richToHtml(rich: any[]): string {
+  if (!Array.isArray(rich)) return "";
+  return rich
+    .map((r) => {
+      let t = escapeHtml(r?.plain_text ?? "");
+      const a = r?.annotations ?? {};
+      if (a.code) t = `<code>${t}</code>`;
+      if (a.bold) t = `<strong>${t}</strong>`;
+      if (a.italic) t = `<em>${t}</em>`;
+      if (a.underline) t = `<u>${t}</u>`;
+      if (a.strikethrough) t = `<s>${t}</s>`;
+      const href = r?.href;
+      if (href) t = `<a href="${escapeHtml(href)}">${t}</a>`;
+      return t;
+    })
+    .join("");
+}
+
+async function fetchAllChildren(blockId: string, depth = 0): Promise<any[]> {
+  if (depth > 3) return [];
+  const all: any[] = [];
+  let cursor: string | undefined;
+  let hasMore = true;
+  while (hasMore) {
+    const qs = cursor ? `?start_cursor=${cursor}&page_size=100` : `?page_size=100`;
+    const res = await notionFetch(`/blocks/${blockId}/children${qs}`, { method: "GET" });
+    all.push(...(res.results ?? []));
+    hasMore = Boolean(res.has_more);
+    cursor = res.next_cursor;
+    if (all.length > 300) break;
+  }
+  return all;
+}
+
+async function blocksToHtml(blocks: any[], depth = 0): Promise<string> {
+  const parts: string[] = [];
+  let listBuf: string[] = [];
+  let listType: "ul" | "ol" | null = null;
+  const flushList = () => {
+    if (listType && listBuf.length) {
+      parts.push(`<${listType}>${listBuf.join("")}</${listType}>`);
+    }
+    listBuf = [];
+    listType = null;
+  };
+
+  for (const b of blocks) {
+    const type = b?.type;
+    const data = b?.[type] ?? {};
+    const rt = richToHtml(data.rich_text ?? []);
+    let childrenHtml = "";
+    if (b.has_children && depth < 3) {
+      const kids = await fetchAllChildren(b.id, depth + 1);
+      childrenHtml = await blocksToHtml(kids, depth + 1);
+    }
+
+    if (type === "bulleted_list_item" || type === "numbered_list_item") {
+      const wantType = type === "bulleted_list_item" ? "ul" : "ol";
+      if (listType !== wantType) flushList();
+      listType = wantType;
+      listBuf.push(`<li>${rt}${childrenHtml}</li>`);
+      continue;
+    }
+    flushList();
+
+    switch (type) {
+      case "paragraph":
+        parts.push(rt ? `<p>${rt}</p>` : "");
+        break;
+      case "heading_1":
+        parts.push(`<h1>${rt}</h1>`);
+        break;
+      case "heading_2":
+        parts.push(`<h2>${rt}</h2>`);
+        break;
+      case "heading_3":
+        parts.push(`<h3>${rt}</h3>`);
+        break;
+      case "to_do": {
+        const checked = data.checked ? "checked" : "";
+        parts.push(`<p><input type="checkbox" disabled ${checked}/> ${rt}</p>`);
+        break;
+      }
+      case "quote":
+        parts.push(`<blockquote>${rt}</blockquote>`);
+        break;
+      case "callout":
+        parts.push(`<blockquote>${rt}</blockquote>`);
+        break;
+      case "code":
+        parts.push(`<pre><code>${escapeHtml(plainText(data.rich_text ?? []))}</code></pre>`);
+        break;
+      case "divider":
+        parts.push(`<hr/>`);
+        break;
+      case "toggle":
+        parts.push(`<p>${rt}</p>${childrenHtml}`);
+        break;
+      case "image": {
+        const url = data?.file?.url || data?.external?.url;
+        if (url) parts.push(`<p><img src="${escapeHtml(url)}" alt=""/></p>`);
+        break;
+      }
+      case "bookmark":
+      case "link_preview": {
+        const url = data?.url;
+        if (url) parts.push(`<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`);
+        break;
+      }
+      default:
+        if (rt) parts.push(`<p>${rt}</p>`);
+        if (childrenHtml) parts.push(childrenHtml);
+    }
+  }
+  flushList();
+  return parts.filter(Boolean).join("");
+}
+
 export const listNotionDatabases = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
@@ -136,8 +261,10 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
       const description = descProp ? plainText(descProp.rich_text) : null;
 
       return {
+        pageId: page.id as string,
+        url: page.url as string | undefined,
         title,
-        description: description || `Importé depuis Notion — ${page.url ?? ""}`.trim(),
+        propDescription: description || null,
         status: mapStatus(statusRaw),
         priority: mapPriority(priorityRaw),
         due_date: dueDate ? new Date(dueDate).toISOString() : null,
@@ -148,9 +275,42 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
 
     if (rows.length === 0) return { inserted: 0 };
 
+    // Fetch page body content for each page (with light concurrency) and merge into description as HTML.
+    const finalRows: any[] = [];
+    const CONCURRENCY = 4;
+    for (let i = 0; i < rows.length; i += CONCURRENCY) {
+      const slice = rows.slice(i, i + CONCURRENCY);
+      const bodies = await Promise.all(
+        slice.map(async (r) => {
+          try {
+            const blocks = await fetchAllChildren(r.pageId);
+            return await blocksToHtml(blocks);
+          } catch (e) {
+            console.error("Notion content fetch failed", r.pageId, e);
+            return "";
+          }
+        }),
+      );
+      slice.forEach((r, idx) => {
+        const body = bodies[idx] ?? "";
+        const propHtml = r.propDescription ? `<p>${escapeHtml(r.propDescription)}</p>` : "";
+        const source = r.url ? `<p><a href="${escapeHtml(r.url)}">Voir dans Notion</a></p>` : "";
+        const html = [propHtml, body, source].filter(Boolean).join("");
+        finalRows.push({
+          title: r.title,
+          description: html || null,
+          status: r.status,
+          priority: r.priority,
+          due_date: r.due_date,
+          project_id: r.project_id,
+          assignee_id: r.assignee_id,
+        });
+      });
+    }
+
     const { error, count } = await supabase
       .from("tasks")
-      .insert(rows, { count: "exact" });
+      .insert(finalRows, { count: "exact" });
     if (error) throw new Error(error.message);
-    return { inserted: count ?? rows.length };
+    return { inserted: count ?? finalRows.length };
   });
