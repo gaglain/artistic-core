@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, Strikethrough, CheckSquare } from "lucide-react";
+import { Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, Strikethrough, CheckSquare, Heading1, Heading2, Heading3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -62,6 +62,10 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("italic")} aria-label="Italique"><Italic className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("underline")} aria-label="Souligné"><Underline className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("strikeThrough")} aria-label="Barré"><Strikethrough className="h-4 w-4" /></Button>
+        <span className="mx-1 h-5 w-px bg-border" />
+        <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("formatBlock", "H1")} aria-label="Titre 1"><Heading1 className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("formatBlock", "H2")} aria-label="Titre 2"><Heading2 className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("formatBlock", "H3")} aria-label="Titre 3"><Heading3 className="h-4 w-4" /></Button>
         <span className="mx-1 h-5 w-px bg-border" />
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("insertUnorderedList")} aria-label="Liste"><List className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("insertOrderedList")} aria-label="Liste numérotée"><ListOrdered className="h-4 w-4" /></Button>
