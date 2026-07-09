@@ -478,6 +478,30 @@ export type Database = {
           },
         ]
       }
+      google_calendar_sync: {
+        Row: {
+          calendar_id: string
+          id: boolean
+          last_full_sync_at: string | null
+          sync_token: string | null
+          updated_at: string
+        }
+        Insert: {
+          calendar_id?: string
+          id?: boolean
+          last_full_sync_at?: string | null
+          sync_token?: string | null
+          updated_at?: string
+        }
+        Update: {
+          calendar_id?: string
+          id?: boolean
+          last_full_sync_at?: string | null
+          sync_token?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       inbound_emails: {
         Row: {
           body_html: string | null
@@ -708,7 +732,12 @@ export type Database = {
           created_at: string
           created_by: string | null
           decisions: string | null
+          end_at: string | null
+          google_calendar_id: string | null
+          google_event_id: string | null
           id: string
+          last_synced_at: string | null
+          location: string | null
           meeting_url: string | null
           project_id: string | null
           raw_notes: string | null
@@ -725,7 +754,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           decisions?: string | null
+          end_at?: string | null
+          google_calendar_id?: string | null
+          google_event_id?: string | null
           id?: string
+          last_synced_at?: string | null
+          location?: string | null
           meeting_url?: string | null
           project_id?: string | null
           raw_notes?: string | null
@@ -742,7 +776,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           decisions?: string | null
+          end_at?: string | null
+          google_calendar_id?: string | null
+          google_event_id?: string | null
           id?: string
+          last_synced_at?: string | null
+          location?: string | null
           meeting_url?: string | null
           project_id?: string | null
           raw_notes?: string | null
