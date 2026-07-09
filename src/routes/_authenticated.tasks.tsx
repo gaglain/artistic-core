@@ -607,14 +607,20 @@ function ListView({
               aria-label="Sélectionner la tâche"
             />
           </div>
-          <div onClick={(e) => e.stopPropagation()}>
-            <Checkbox checked={t.status === "done"} onCheckedChange={() => onToggle(t)} />
-          </div>
           <div className="flex-1 min-w-0">
             <div className={`text-sm ${t.status === "done" ? "line-through text-muted-foreground" : ""}`}>{t.title}</div>
             <div className="mt-1"><TaskMeta t={t} /></div>
           </div>
-          <Badge variant="outline" className="text-xs shrink-0">{STATUS_LABEL[t.status] ?? t.status}</Badge>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onToggle(t); }}
+            className="shrink-0"
+            title={t.status === "done" ? "Marquer à faire" : "Marquer terminé"}
+          >
+            <Badge variant={t.status === "done" ? "secondary" : "outline"} className="text-xs cursor-pointer hover:bg-secondary">
+              {STATUS_LABEL[t.status] ?? t.status}
+            </Badge>
+          </button>
         </div>
       ))}
     </div>
