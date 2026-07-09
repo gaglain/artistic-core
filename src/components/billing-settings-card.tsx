@@ -50,10 +50,8 @@ export function BillingSettingsCard() {
     if (!userId) return;
     setSaving(true);
     try {
-      const payload = { ...row, user_id: userId };
-      delete payload.id;
-      delete payload.created_at;
-      delete payload.updated_at;
+      const { id: _id, created_at: _c, updated_at: _u, ...rest } = row;
+      const payload: Row = { ...rest, user_id: userId };
       const { error } = await supabase
         .from("billing_settings")
         .upsert(payload, { onConflict: "user_id" });
