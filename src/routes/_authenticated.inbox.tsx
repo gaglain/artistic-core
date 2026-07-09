@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, Mail, Archive, MailOpen, RefreshCw, Paperclip, X } from "lucide-react";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { replyInboundEmail } from "@/lib/mail.functions";
@@ -74,8 +74,30 @@ function InboxList() {
   const [sending, setSending] = useState(false);
   const [polling, setPolling] = useState(false);
   const [filter, setFilter] = useState<"unread" | "all" | "archived">("unread");
+  const [templates, setTemplates] = useState<Array<{ id: string; name: string; body_html: string; category: string | null }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const doReply = useServerFn(replyInboundEmail);
+
+  useEffect(() => {
+    if (!selected) return;
+    (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data } = await supabase
+        .from("email_templates")
+        .select("id, name, body_html, category")
+        .eq("user_id", auth.user.id)
+        .order("updated_at", { ascending: false });
+      setTemplates(data ?? []);
+    })();
+  }, [selected]);
+
+  function applyTemplate(id: string) {
+    if (!id) return;
+    const t = templates.find((x) => x.id === id);
+    if (!t) return;
+    setReplyHtml((prev) => (prev && prev.replace(/<[^>]+>/g, "").trim() ? prev + t.body_html : t.body_html));
+  }
 
   async function poll() {
     setPolling(true);
