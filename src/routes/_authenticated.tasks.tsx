@@ -409,7 +409,11 @@ function TasksModule() {
               <DialogHeader><DialogTitle className="font-serif text-2xl">Nouvelle tâche</DialogTitle></DialogHeader>
               <form onSubmit={create} className="space-y-4">
                 <div><Label htmlFor="t-title">Titre</Label><Input id="t-title" name="title" required /></div>
-                <div><Label htmlFor="t-desc">Description</Label><Textarea id="t-desc" name="description" rows={3} /></div>
+                <div>
+                  <Label>Description</Label>
+                  <RichTextEditor value={createDesc} onChange={setCreateDesc} />
+                  <input type="hidden" name="description" value={createDesc} />
+                </div>
                 <div>
                   <Label htmlFor="t-project">Projet</Label>
                   <select id="t-project" name="project_id" className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
