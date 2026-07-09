@@ -11,6 +11,7 @@ import { saveMyPushToken } from "@/lib/push.functions";
 import { sendTestEmail } from "@/lib/mail.functions";
 import { ensurePushSupported, registerPushToken } from "@/integrations/firebase/messaging";
 import { Switch } from "@/components/ui/switch";
+import { BillingSettingsCard } from "@/components/billing-settings-card";
 
 type Prefs = {
   notify_lead: boolean;
@@ -248,6 +249,8 @@ function SettingsPage() {
             </div>
           </CardContent>
         </Card>
+
+        <BillingSettingsCard />
 
         <Card>
           <CardHeader><CardTitle className="font-serif">À venir</CardTitle></CardHeader>
