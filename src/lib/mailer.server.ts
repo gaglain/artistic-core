@@ -14,12 +14,6 @@ export interface MailAttachment {
   contentType?: string;
 }
 
-function base64ToUint8Array(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 // Cloudflare Workers exposes `navigator.userAgent === "Cloudflare-Workers"`.
 function isWorkersRuntime(): boolean {
