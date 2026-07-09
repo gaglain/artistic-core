@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Trash2, Clock, Timer } from "lucide-react";
+import { Plus, Trash2, Clock, Timer, ArrowUp, ArrowDown } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -257,13 +257,35 @@ function TasksModule() {
         </div>
         <div>
           <Label className="text-[10px] uppercase tracking-widest text-muted-foreground">Échéance</Label>
-          <select value={fDue} onChange={(e) => setFDue(e.target.value)} className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
-            <option value="all">Toutes</option>
-            <option value="overdue">En retard</option>
-            <option value="today">Aujourd'hui</option>
-            <option value="week">7 jours</option>
-            <option value="none">Sans date</option>
-          </select>
+          <div className="flex gap-1">
+            <select value={fDue} onChange={(e) => setFDue(e.target.value)} className="grow h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+              <option value="all">Toutes</option>
+              <option value="overdue">En retard</option>
+              <option value="today">Aujourd'hui</option>
+              <option value="week">7 jours</option>
+              <option value="none">Sans date</option>
+            </select>
+            <Button
+              type="button"
+              variant={sortBy === "due_asc" ? "secondary" : "outline"}
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              title="Tri échéance croissante"
+              onClick={() => setSortBy("due_asc")}
+            >
+              <ArrowUp className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant={sortBy === "due_desc" ? "secondary" : "outline"}
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              title="Tri échéance décroissante"
+              onClick={() => setSortBy("due_desc")}
+            >
+              <ArrowDown className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
       <div className="mb-4 flex items-center justify-between gap-2 text-xs">
