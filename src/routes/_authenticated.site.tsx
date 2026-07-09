@@ -793,3 +793,129 @@ function GalleryFields({ data, setData }: any) {
     </div>
   );
 }
+
+// -- Footer settings -----------------------------------------------------
+
+type FooterLink = { label: string; href: string };
+type FooterColumn = { title: string; links: FooterLink[] };
+
+const DEFAULT_FOOTER_COLUMNS: FooterColumn[] = [
+  { title: "Studio", links: [
+    { label: "À propos", href: "/about" },
+    { label: "Services", href: "/services" },
+    { label: "Portfolio", href: "/portfolio" },
+    { label: "Contact", href: "/contact" },
+  ]},
+  { title: "Légal", links: [
+    { label: "Mentions légales", href: "/legal" },
+    { label: "Espace client", href: "/auth" },
+  ]},
+];
+
+function FooterSettings() {
+  const qc = useQueryClient();
+  const [tagline, setTagline] = useState<string>("");
+  const [copyright, setCopyright] = useState<string>("");
+  const [signature, setSignature] = useState<string>("");
+  const [columns, setColumns] = useState<FooterColumn[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    loadBlock("global", "footer").then((d) => {
+      setTagline(d?.tagline ?? "");
+      setCopyright(d?.copyright ?? "");
+      setSignature(d?.signature ?? "");
+      let cols: FooterColumn[] = DEFAULT_FOOTER_COLUMNS;
+      if (d?.columns_json) {
+        try {
+          const parsed = JSON.parse(String(d.columns_json));
+          if (Array.isArray(parsed)) cols = parsed;
+        } catch {}
+      }
+      setColumns(cols);
+      setLoading(false);
+    });
+  }, []);
+
+  if (loading) return <div className="text-sm text-muted-foreground">Chargement…</div>;
+
+  function updateCol(i: number, patch: Partial<FooterColumn>) {
+    setColumns(columns.map((c, k) => (k === i ? { ...c, ...patch } : c)));
+  }
+  function updateLink(ci: number, li: number, patch: Partial<FooterLink>) {
+    const next = columns.map((c, k) => {
+      if (k !== ci) return c;
+      const links = c.links.map((l, m) => (m === li ? { ...l, ...patch } : l));
+      return { ...c, links };
+    });
+    setColumns(next);
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await saveBlock("global", "footer", {
+        tagline,
+        copyright,
+        signature,
+        columns_json: JSON.stringify(columns),
+      });
+      await qc.invalidateQueries({ queryKey: ["site-content"] });
+      toast.success("Pied de page enregistré.");
+    } catch (e: any) { toast.error(e.message ?? "Erreur"); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <Card>
+      <CardContent className="p-6 space-y-5">
+        <h2 className="font-serif text-2xl">Pied de page</h2>
+        <FieldText label="Tagline / description courte" value={tagline} onChange={setTagline} textarea rows={2} />
+        <div className="grid md:grid-cols-2 gap-4">
+          <FieldText label="Mention copyright (ex : © 2026 Studio OS)" value={copyright} onChange={setCopyright} />
+          <FieldText label="Signature à droite" value={signature} onChange={setSignature} />
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-serif text-lg">Colonnes de liens</h3>
+            <Button variant="outline" size="sm" onClick={() => setColumns([...columns, { title: "Nouvelle colonne", links: [] }])}>
+              <Plus className="h-3.5 w-3.5 mr-1" /> Ajouter une colonne
+            </Button>
+          </div>
+          {columns.map((col, ci) => (
+            <div key={ci} className="p-4 border border-border/60 rounded-md space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Input value={col.title} onChange={(e) => updateCol(ci, { title: e.target.value })} placeholder="Titre de colonne" className="flex-1" />
+                <Button size="sm" variant="ghost" onClick={() => setColumns(columns.filter((_, k) => k !== ci))}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+              <div className="space-y-2">
+                {col.links.map((l, li) => (
+                  <div key={li} className="flex items-center gap-2">
+                    <Input value={l.label} onChange={(e) => updateLink(ci, li, { label: e.target.value })} placeholder="Label" className="flex-1" />
+                    <Input value={l.href} onChange={(e) => updateLink(ci, li, { href: e.target.value })} placeholder="/chemin ou https://" className="flex-1" />
+                    <Button size="sm" variant="ghost" onClick={() => updateCol(ci, { links: col.links.filter((_, m) => m !== li) })}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={() => updateCol(ci, { links: [...col.links, { label: "Nouveau", href: "/" }] })}>
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Ajouter un lien
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex justify-end">
+          <Button onClick={save} disabled={saving} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+            <Save className="h-4 w-4 mr-1" /> Enregistrer
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
