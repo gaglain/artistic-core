@@ -39,6 +39,283 @@ const BUILDER_PAGES: Array<{ page: string; label: string }> = [
   { page: "legal", label: "Mentions légales" },
 ];
 
+type PortfolioRow = {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  client_name: string | null;
+  activity_type: string | null;
+  sector: string | null;
+  cover_url: string | null;
+  description: string | null;
+  results: string | null;
+  year: number | null;
+  tags: string[] | null;
+  is_published: boolean;
+  position: number;
+};
+
+const portfolioListQuery = queryOptions({
+  queryKey: ["admin-portfolio"],
+  queryFn: async () => {
+    const { data } = await (supabase as any)
+      .from("portfolio_projects")
+      .select("id, slug, title, subtitle, client_name, activity_type, sector, cover_url, description, results, year, tags, is_published, position")
+      .order("position", { ascending: true });
+    return (data ?? []) as PortfolioRow[];
+  },
+});
+
+function slugify(s: string) {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+}
+
+function PortfolioManager() {
+  return (
+    <Suspense fallback={<div className="text-sm text-muted-foreground">Chargement…</div>}>
+      <PortfolioManagerInner />
+    </Suspense>
+  );
+}
+
+function PortfolioManagerInner() {
+  const qc = useQueryClient();
+  const { data: rows } = useSuspenseQuery(portfolioListQuery);
+  const [editing, setEditing] = useState<PortfolioRow | null>(null);
+
+  async function refresh() {
+    await qc.invalidateQueries({ queryKey: ["admin-portfolio"] });
+    await qc.invalidateQueries({ queryKey: ["portfolio"] });
+  }
+
+  async function create() {
+    const maxPos = rows.reduce((m, r) => Math.max(m, r.position ?? 0), -1);
+    const baseSlug = `projet-${Date.now()}`;
+    const { data, error } = await (supabase as any)
+      .from("portfolio_projects")
+      .insert({ slug: baseSlug, title: "Nouveau projet", position: maxPos + 1, is_published: false })
+      .select()
+      .single();
+    if (error) return toast.error(error.message);
+    await refresh();
+    setEditing(data as PortfolioRow);
+  }
+
+  async function toggle(r: PortfolioRow) {
+    await (supabase as any).from("portfolio_projects").update({ is_published: !r.is_published }).eq("id", r.id);
+    refresh();
+  }
+
+  async function remove(r: PortfolioRow) {
+    if (!confirm(`Supprimer le projet "${r.title}" ?`)) return;
+    await (supabase as any).from("portfolio_projects").delete().eq("id", r.id);
+    toast.success("Supprimé.");
+    refresh();
+  }
+
+  async function move(r: PortfolioRow, dir: -1 | 1) {
+    const idx = rows.findIndex((x) => x.id === r.id);
+    const neighbor = rows[idx + dir];
+    if (!neighbor) return;
+    await (supabase as any).from("portfolio_projects").update({ position: neighbor.position }).eq("id", r.id);
+    await (supabase as any).from("portfolio_projects").update({ position: r.position }).eq("id", neighbor.id);
+    refresh();
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <div className="text-sm text-muted-foreground">{rows.length} projet(s)</div>
+        <Button size="sm" onClick={create} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+          <Plus className="h-4 w-4 mr-1" /> Nouveau projet
+        </Button>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="p-12 text-center border border-dashed rounded-lg">
+          <h3 className="font-serif text-2xl mb-2">Aucun projet</h3>
+          <p className="text-sm text-muted-foreground">Créez votre premier projet pour l'afficher sur le portfolio public.</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {rows.map((r, i) => (
+            <Card key={r.id} className={!r.is_published ? "opacity-60" : ""}>
+              <CardContent className="p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex flex-col gap-1">
+                    <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === 0} onClick={() => move(r, -1)}>
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === rows.length - 1} onClick={() => move(r, 1)}>
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                  {r.cover_url ? (
+                    <img src={r.cover_url} alt="" className="h-14 w-20 object-cover rounded border border-border/60" />
+                  ) : (
+                    <div className="h-14 w-20 rounded border border-dashed border-border/60 bg-muted" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <div className="font-medium truncate">{r.title}</div>
+                      {!r.is_published && <Badge variant="outline" className="text-xs">Brouillon</Badge>}
+                    </div>
+                    <div className="text-xs text-muted-foreground truncate">
+                      /{r.slug} {r.client_name ? `· ${r.client_name}` : ""} {r.year ? `· ${r.year}` : ""}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-1 shrink-0">
+                  <Button size="sm" variant="ghost" onClick={() => toggle(r)} title={r.is_published ? "Masquer" : "Publier"}>
+                    {r.is_published ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => remove(r)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          {editing && (
+            <PortfolioEditor
+              row={editing}
+              onClose={() => setEditing(null)}
+              onSaved={() => { refresh(); setEditing(null); }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function PortfolioEditor({ row, onClose, onSaved }: { row: PortfolioRow; onClose: () => void; onSaved: () => void }) {
+  const [data, setData] = useState<PortfolioRow>(row);
+  const [tagsStr, setTagsStr] = useState<string>((row.tags ?? []).join(", "));
+  const [saving, setSaving] = useState(false);
+  const set = (k: keyof PortfolioRow) => (v: any) => setData({ ...data, [k]: v });
+
+  async function save() {
+    if (!data.title?.trim()) return toast.error("Le titre est requis.");
+    if (!data.slug?.trim()) return toast.error("Le slug est requis.");
+    setSaving(true);
+    const payload = {
+      slug: data.slug.trim(),
+      title: data.title.trim(),
+      subtitle: data.subtitle,
+      client_name: data.client_name,
+      activity_type: data.activity_type,
+      sector: data.sector,
+      cover_url: data.cover_url,
+      description: data.description,
+      results: data.results,
+      year: data.year ? Number(data.year) : null,
+      tags: tagsStr.split(",").map((t) => t.trim()).filter(Boolean),
+    };
+    const { error } = await (supabase as any).from("portfolio_projects").update(payload).eq("id", data.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Enregistré.");
+    onSaved();
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="font-serif text-2xl">Projet portfolio</DialogTitle>
+      </DialogHeader>
+      <div className="space-y-4">
+        <div className="grid md:grid-cols-2 gap-4">
+          <FieldText label="Titre" value={data.title} onChange={set("title")} />
+          <div>
+            <Label>Slug (URL)</Label>
+            <div className="flex gap-2">
+              <Input value={data.slug ?? ""} onChange={(e) => set("slug")(e.target.value)} />
+              <Button variant="outline" size="sm" onClick={() => set("slug")(slugify(data.title || ""))} type="button">Auto</Button>
+            </div>
+          </div>
+        </div>
+        <FieldText label="Sous-titre" value={data.subtitle ?? ""} onChange={set("subtitle")} textarea rows={2} />
+        <div className="grid md:grid-cols-3 gap-4">
+          <FieldText label="Client" value={data.client_name ?? ""} onChange={set("client_name")} />
+          <FieldText label="Type d'activité" value={data.activity_type ?? ""} onChange={set("activity_type")} />
+          <div>
+            <Label>Année</Label>
+            <Input type="number" value={data.year ?? ""} onChange={(e) => set("year")(e.target.value ? Number(e.target.value) : null)} />
+          </div>
+        </div>
+        <FieldText label="Secteur" value={data.sector ?? ""} onChange={set("sector")} />
+        <FieldText label="Tags (séparés par des virgules)" value={tagsStr} onChange={setTagsStr} />
+
+        <div>
+          <Label>Image de couverture</Label>
+          <div className="flex items-start gap-3">
+            {data.cover_url ? (
+              <img src={data.cover_url} alt="" className="h-24 w-40 object-cover rounded border border-border/60" />
+            ) : (
+              <div className="h-24 w-40 rounded border border-dashed border-border/60 bg-muted" />
+            )}
+            <div className="flex-1 space-y-2">
+              <Input placeholder="URL de l'image (https://…)" value={data.cover_url ?? ""} onChange={(e) => set("cover_url")(e.target.value)} />
+              <CoverUploader onUploaded={(url) => set("cover_url")(url)} />
+            </div>
+          </div>
+        </div>
+
+        <FieldText label="Description" value={data.description ?? ""} onChange={set("description")} textarea rows={6} />
+        <FieldText label="Résultats obtenus" value={data.results ?? ""} onChange={set("results")} textarea rows={4} />
+
+        <div className="flex justify-end gap-2 pt-4 border-t border-border/60">
+          <Button variant="outline" onClick={onClose}>Annuler</Button>
+          <Button onClick={save} disabled={saving} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+            <Save className="h-4 w-4 mr-1" /> Enregistrer
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function CoverUploader({ onUploaded }: { onUploaded: (url: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  async function handle(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    try {
+      const key = `portfolio/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]+/g, "_")}`;
+      const { error } = await supabase.storage.from("site-assets").upload(key, file, { contentType: file.type, upsert: false });
+      if (error) throw error;
+      onUploaded(`/api/public/site-image/${key}`);
+      toast.success("Image téléversée.");
+    } catch (err: any) {
+      toast.error(err.message ?? "Erreur");
+    } finally {
+      setBusy(false);
+      if (ref.current) ref.current.value = "";
+    }
+  }
+  return (
+    <>
+      <input ref={ref} type="file" accept="image/*" onChange={handle} className="hidden" />
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => ref.current?.click()}>
+        <Upload className="h-4 w-4 mr-1" /> {busy ? "Envoi…" : "Téléverser une image"}
+      </Button>
+    </>
+  );
+}
+
 export const Route = createFileRoute("/_authenticated/site")({
   head: () => ({ meta: [{ title: "Site vitrine (CMS) — Studio OS" }] }),
   loader: async ({ context }) => {
