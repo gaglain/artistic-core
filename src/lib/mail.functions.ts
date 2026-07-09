@@ -155,7 +155,18 @@ export const replyInboundEmail = createServerFn({ method: "POST" })
     z
       .object({
         inboundId: z.string().uuid(),
-        message: z.string().trim().min(1).max(10000),
+        message: z.string().trim().min(1).max(100000),
+        isHtml: z.boolean().optional(),
+        attachments: z
+          .array(
+            z.object({
+              filename: z.string().min(1).max(200),
+              contentBase64: z.string().min(1),
+              contentType: z.string().optional(),
+            }),
+          )
+          .max(10)
+          .optional(),
       })
       .parse(input),
   )
@@ -176,21 +187,44 @@ export const replyInboundEmail = createServerFn({ method: "POST" })
       .split("\n")
       .map((l) => `> ${l}`)
       .join("\n");
-    const safeMsg = data.message.replace(/[<>]/g, "");
+    const bodyBlock = data.isHtml
+      ? sanitizeHtml(data.message)
+      : `<div style="white-space:pre-wrap">${escapeHtml(data.message)}</div>`;
 
     const { sendMail } = await import("@/lib/mailer.server");
     await sendMail({
       to: mail.from_email,
       subject,
       replyTo: "laurent@gaglain.fr",
+      attachments: data.attachments,
       html: `
         <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111">
-          <div style="white-space:pre-wrap">${safeMsg}</div>
+          ${bodyBlock}
           <p style="margin-top:24px">— Laurent, Studio Gaglain</p>
           <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
-          <div style="color:#888;font-size:12px;white-space:pre-wrap">Le ${mail.from_name || mail.from_email} a écrit :\n${quoted}</div>
+          <div style="color:#888;font-size:12px;white-space:pre-wrap">Le ${escapeHtml(mail.from_name || mail.from_email)} a écrit :\n${escapeHtml(quoted)}</div>
         </div>
       `,
     });
     return { ok: true };
   });
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Very small allowlist sanitizer for reply HTML coming from the rich editor.
+function sanitizeHtml(html: string): string {
+  // Strip scripts/styles and on* handlers, javascript: urls.
+  let out = html
+    .replace(/<\/(?:script|style)>/gi, "")
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/ on[a-z]+="[^"]*"/gi, "")
+    .replace(/ on[a-z]+='[^']*'/gi, "")
+    .replace(/javascript:/gi, "");
+  return out;
+}
