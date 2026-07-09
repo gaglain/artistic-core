@@ -5,6 +5,20 @@ export interface SendMailInput {
   text?: string;
   replyTo?: string;
   fromName?: string;
+  attachments?: MailAttachment[];
+}
+
+export interface MailAttachment {
+  filename: string;
+  contentBase64: string;
+  contentType?: string;
+}
+
+function base64ToUint8Array(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 // Cloudflare Workers exposes `navigator.userAgent === "Cloudflare-Workers"`.
@@ -47,6 +61,11 @@ export async function sendMail(input: SendMailInput) {
         subject: input.subject,
         html: input.html,
         text,
+        attachments: input.attachments?.map((a) => ({
+          filename: a.filename,
+          content: base64ToUint8Array(a.contentBase64),
+          contentType: a.contentType,
+        })),
       });
     } finally {
       await mailer.close().catch(() => {});
@@ -69,6 +88,11 @@ export async function sendMail(input: SendMailInput) {
     subject: input.subject,
     html: input.html,
     text,
+    attachments: input.attachments?.map((a) => ({
+      filename: a.filename,
+      content: Buffer.from(a.contentBase64, "base64"),
+      contentType: a.contentType,
+    })),
   });
 }
 
