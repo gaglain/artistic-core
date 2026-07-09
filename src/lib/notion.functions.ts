@@ -159,8 +159,10 @@ async function blocksToHtml(blocks: any[], depth = 0): Promise<string> {
         parts.push(`<h3>${rt}</h3>`);
         break;
       case "to_do": {
-        const checked = data.checked ? "checked" : "";
-        parts.push(`<p><input type="checkbox" disabled ${checked}/> ${rt}</p>`);
+        const checked = data.checked ? " checked" : "";
+        parts.push(
+          `<p data-todo="1"><input type="checkbox" data-todo${checked}/> <span>${rt}</span></p>${childrenHtml}`,
+        );
         break;
       }
       case "quote":
