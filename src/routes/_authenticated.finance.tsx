@@ -537,12 +537,14 @@ function InvoiceEditor({
   invoice,
   kind,
   clients,
+  settings,
   onClose,
   onSaved,
 }: {
   invoice?: any;
   kind?: "quote" | "invoice";
   clients: any[];
+  settings?: any | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -552,7 +554,7 @@ function InvoiceEditor({
   const [notes, setNotes] = useState<string>(invoice?.notes ?? "");
   const [dueDate, setDueDate] = useState<string>(invoice?.due_date ?? "");
   const [issueDate, setIssueDate] = useState<string>(invoice?.issue_date ?? new Date().toISOString().slice(0, 10));
-  const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? 0));
+  const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? settings?.default_tax_rate ?? 0));
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
   const [saving, setSaving] = useState(false);
