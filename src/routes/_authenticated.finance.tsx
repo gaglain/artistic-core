@@ -355,3 +355,240 @@ function ExpensesTab() {
     </div>
   );
 }
+
+function InvoiceEditor({
+  invoice,
+  kind,
+  clients,
+  onClose,
+  onSaved,
+}: {
+  invoice?: any;
+  kind?: "quote" | "invoice";
+  clients: any[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const isNew = !invoice;
+  const effectiveKind = invoice?.kind ?? kind ?? "invoice";
+  const [clientId, setClientId] = useState<string>(invoice?.client_id ?? "");
+  const [notes, setNotes] = useState<string>(invoice?.notes ?? "");
+  const [dueDate, setDueDate] = useState<string>(invoice?.due_date ?? "");
+  const [issueDate, setIssueDate] = useState<string>(invoice?.issue_date ?? new Date().toISOString().slice(0, 10));
+  const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? 0));
+  const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
+  const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
+  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(isNew);
+
+  // Load existing lines
+  useState(() => {
+    if (!invoice) return;
+    (async () => {
+      const { data: items } = await supabase
+        .from("invoice_items")
+        .select("description,quantity,unit_price,position")
+        .eq("invoice_id", invoice.id)
+        .order("position");
+      if (items && items.length > 0) {
+        setLines(items.map((it: any) => ({
+          description: it.description,
+          quantity: Number(it.quantity),
+          unit_price: Number(it.unit_price),
+        })));
+      }
+      setLoaded(true);
+    })();
+  });
+
+  const subtotal = lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.unit_price || 0), 0);
+  const taxAmount = subtotal * (Number(taxRate) / 100);
+  const total = subtotal + taxAmount;
+
+  function updateLine(idx: number, patch: Partial<LineDraft>) {
+    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
+  }
+  function addLine() {
+    setLines((prev) => [...prev, emptyLine()]);
+  }
+  function removeLine(idx: number) {
+    setLines((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const payload = {
+        kind: effectiveKind,
+        client_id: clientId || null,
+        status,
+        subtotal,
+        tax_rate: taxRate,
+        tax_amount: taxAmount,
+        total,
+        notes: notes || null,
+        due_date: dueDate || null,
+        issue_date: issueDate || new Date().toISOString().slice(0, 10),
+      };
+      let invoiceId = invoice?.id;
+      if (isNew) {
+        const number = `${effectiveKind === "quote" ? "D" : "F"}-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+        const { data: created, error } = await supabase.from("invoices").insert({ ...payload, number }).select("id").single();
+        if (error) throw error;
+        invoiceId = created.id;
+      } else {
+        const { error } = await supabase.from("invoices").update(payload).eq("id", invoice.id);
+        if (error) throw error;
+        await supabase.from("invoice_items").delete().eq("invoice_id", invoice.id);
+      }
+      const validLines = lines.filter((l) => l.description.trim().length > 0);
+      if (validLines.length > 0) {
+        const { error: itemErr } = await supabase.from("invoice_items").insert(
+          validLines.map((l, i) => ({
+            invoice_id: invoiceId,
+            description: l.description,
+            quantity: l.quantity,
+            unit_price: l.unit_price,
+            total: Number(l.quantity) * Number(l.unit_price),
+            position: i,
+          })),
+        );
+        if (itemErr) throw itemErr;
+      }
+      toast.success(isNew ? "Créé." : "Enregistré.");
+      onSaved();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erreur.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const statuses = effectiveKind === "quote" ? QUOTE_STATUSES : INVOICE_STATUSES;
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-2xl">
+            {isNew ? (effectiveKind === "quote" ? "Nouveau devis" : "Nouvelle facture") : `${effectiveKind === "quote" ? "Devis" : "Facture"} ${invoice?.number ?? ""}`}
+          </DialogTitle>
+        </DialogHeader>
+        {!loaded ? (
+          <div className="py-12 text-center text-muted-foreground">Chargement…</div>
+        ) : (
+          <div className="space-y-5">
+            <div className="grid md:grid-cols-3 gap-3">
+              <div>
+                <Label>Client</Label>
+                <select
+                  value={clientId}
+                  onChange={(e) => setClientId(e.target.value)}
+                  className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                >
+                  <option value="">—</option>
+                  {clients.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <Label>Émission</Label>
+                <Input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
+              </div>
+              <div>
+                <Label>Échéance</Label>
+                <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </div>
+            </div>
+
+            <div>
+              <Label>Statut</Label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              >
+                {statuses.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <Label>Lignes</Label>
+                <Button size="sm" variant="ghost" onClick={addLine}><Plus className="h-3.5 w-3.5 mr-1" /> Ajouter</Button>
+              </div>
+              <div className="border border-border/60 rounded-md overflow-hidden">
+                <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
+                  <div className="col-span-6">Description</div>
+                  <div className="col-span-1 text-right">Qté</div>
+                  <div className="col-span-2 text-right">PU HT</div>
+                  <div className="col-span-2 text-right">Total</div>
+                  <div className="col-span-1"></div>
+                </div>
+                {lines.map((l, i) => (
+                  <div key={i} className="grid grid-cols-12 gap-2 px-3 py-2 border-t border-border/60 items-center">
+                    <div className="col-span-6">
+                      <Input value={l.description} onChange={(e) => updateLine(i, { description: e.target.value })} placeholder="Description de la prestation…" />
+                    </div>
+                    <div className="col-span-1">
+                      <Input type="number" step="0.01" value={l.quantity} onChange={(e) => updateLine(i, { quantity: Number(e.target.value) })} className="text-right" />
+                    </div>
+                    <div className="col-span-2">
+                      <Input type="number" step="0.01" value={l.unit_price} onChange={(e) => updateLine(i, { unit_price: Number(e.target.value) })} className="text-right" />
+                    </div>
+                    <div className="col-span-2 text-right text-sm font-medium">{euros(Number(l.quantity) * Number(l.unit_price))}</div>
+                    <div className="col-span-1 text-right">
+                      <Button size="sm" variant="ghost" onClick={() => removeLine(i)} disabled={lines.length === 1}>
+                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              <div>
+                <Label>Notes / conditions</Label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={4}
+                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+                  placeholder="Conditions de paiement, mentions légales…"
+                />
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Sous-total HT</span>
+                  <span className="font-medium">{euros(subtotal)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm gap-2">
+                  <span className="text-muted-foreground">TVA</span>
+                  <div className="flex items-center gap-1">
+                    <Input type="number" step="0.1" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} className="w-20 h-8 text-right" />
+                    <span className="text-muted-foreground">%</span>
+                  </div>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Montant TVA</span>
+                  <span>{euros(taxAmount)}</span>
+                </div>
+                <div className="flex justify-between text-base font-serif pt-2 border-t border-border/60">
+                  <span>Total TTC</span>
+                  <span>{euros(total)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={onClose}>Annuler</Button>
+              <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={saving} onClick={save}>
+                {saving ? "…" : isNew ? "Créer" : "Enregistrer"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
