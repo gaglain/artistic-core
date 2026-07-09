@@ -31,6 +31,7 @@ import { Route as AuthenticatedFinanceRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated.crm'
 import { Route as AuthenticatedContentRouteImport } from './routes/_authenticated.content'
+import { Route as ApiPublicNotifyNewLeadRouteImport } from './routes/api/public/notify-new-lead'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated.clients.$id'
 import { Route as ApiPublicSiteImageSplatRouteImport } from './routes/api/public/site-image.$'
 import { Route as ApiPublicFirebaseConfigJsonRouteImport } from './routes/api/public/firebase-config.json'
@@ -144,6 +145,11 @@ const AuthenticatedContentRoute = AuthenticatedContentRouteImport.update({
   path: '/content',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ApiPublicNotifyNewLeadRoute = ApiPublicNotifyNewLeadRouteImport.update({
+  id: '/api/public/notify-new-lead',
+  path: '/api/public/notify-new-lead',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
   id: '/clients/$id',
   path: '/clients/$id',
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
@@ -210,6 +217,7 @@ export interface FileRoutesByTo {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
@@ -238,6 +246,7 @@ export interface FileRoutesById {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/_authenticated/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
   '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
@@ -266,6 +275,7 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/clients/$id'
+    | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
     | '/api/public/site-image/$'
   fileRoutesByTo: FileRoutesByTo
@@ -292,6 +302,7 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/clients/$id'
+    | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
     | '/api/public/site-image/$'
   id:
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/_authenticated/clients/$id'
+    | '/api/public/notify-new-lead'
     | '/api/public/firebase-config/json'
     | '/api/public/site-image/$'
   fileRoutesById: FileRoutesById
@@ -334,6 +346,7 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   PortalClientIdRoute: typeof PortalClientIdRoute
+  ApiPublicNotifyNewLeadRoute: typeof ApiPublicNotifyNewLeadRoute
   ApiPublicFirebaseConfigJsonRoute: typeof ApiPublicFirebaseConfigJsonRoute
   ApiPublicSiteImageSplatRoute: typeof ApiPublicSiteImageSplatRoute
 }
@@ -494,6 +507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContentRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/public/notify-new-lead': {
+      id: '/api/public/notify-new-lead'
+      path: '/api/public/notify-new-lead'
+      fullPath: '/api/public/notify-new-lead'
+      preLoaderRoute: typeof ApiPublicNotifyNewLeadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/clients/$id': {
       id: '/_authenticated/clients/$id'
       path: '/clients/$id'
@@ -575,6 +595,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   PortalClientIdRoute: PortalClientIdRoute,
+  ApiPublicNotifyNewLeadRoute: ApiPublicNotifyNewLeadRoute,
   ApiPublicFirebaseConfigJsonRoute: ApiPublicFirebaseConfigJsonRoute,
   ApiPublicSiteImageSplatRoute: ApiPublicSiteImageSplatRoute,
 }
