@@ -15,7 +15,19 @@ import { pushMeetingFn, deleteMeetingGoogleFn, pullGoogleFn } from "@/lib/gcal.f
 
 const meetingsQuery = queryOptions({
   queryKey: ["meetings"],
-  queryFn: async () => (await supabase.from("meetings").select("*, client:clients(name), project:projects(title)").order("scheduled_at", { ascending: false, nullsFirst: false })).data ?? [],
+  queryFn: async () => {
+    const now = new Date();
+    const in6mo = new Date();
+    in6mo.setMonth(in6mo.getMonth() + 6);
+    return (
+      await supabase
+        .from("meetings")
+        .select("*, client:clients(name), project:projects(title)")
+        .gte("scheduled_at", now.toISOString())
+        .lte("scheduled_at", in6mo.toISOString())
+        .order("scheduled_at", { ascending: true, nullsFirst: false })
+    ).data ?? [];
+  },
 });
 const clientsMini = queryOptions({
   queryKey: ["clients-mini"],
