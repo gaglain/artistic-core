@@ -28,10 +28,26 @@ const oppsQuery = queryOptions({
   },
 });
 
+const quotesQuery = queryOptions({
+  queryKey: ["quotes-pipeline"],
+  queryFn: async () => {
+    const { data } = await supabase
+      .from("invoices")
+      .select("id, number, status, total, currency, issue_date, client:clients(id, name)")
+      .eq("kind", "quote")
+      .order("issue_date", { ascending: false });
+    return data ?? [];
+  },
+});
+
 export const Route = createFileRoute("/_authenticated/crm")({
   head: () => ({ meta: [{ title: "CRM — Studio OS" }] }),
   loader: async ({ context }) => {
-    await Promise.all([context.queryClient.ensureQueryData(clientsQuery), context.queryClient.ensureQueryData(oppsQuery)]);
+    await Promise.all([
+      context.queryClient.ensureQueryData(clientsQuery),
+      context.queryClient.ensureQueryData(oppsQuery),
+      context.queryClient.ensureQueryData(quotesQuery),
+    ]);
   },
   component: CrmPage,
 });
@@ -44,6 +60,19 @@ const STAGES = [
   { key: "won", label: "Gagné" },
   { key: "lost", label: "Perdu" },
 ];
+
+// Statut de devis → étape pipeline
+const QUOTE_STATUS_TO_STAGE: Record<string, string> = {
+  draft: "proposal",
+  to_send: "proposal",
+  sent: "proposal",
+  viewed: "proposal",
+  pending: "negotiation",
+  accepted: "won",
+  refused: "lost",
+};
+const euros = (n: number) =>
+  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(n);
 
 function CrmPage() {
   return (
@@ -140,6 +169,7 @@ function ClientsTab() {
 function PipelineTab() {
   const { data } = useSuspenseQuery(oppsQuery);
   const { data: clients } = useSuspenseQuery(clientsQuery);
+  const { data: quotes } = useSuspenseQuery(quotesQuery);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
 
@@ -160,7 +190,10 @@ function PipelineTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Le pipeline agrège vos opportunités et vos devis (par statut). Un devis validé apparaît dans "Gagné".
+        </p>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground"><Plus className="h-4 w-4 mr-1" /> Nouvelle opportunité</Button>
@@ -189,19 +222,44 @@ function PipelineTab() {
         </Dialog>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {STAGES.map((s) => (
-          <div key={s.key} className="bg-secondary/40 rounded-lg p-3 min-h-[300px]">
-            <div className="text-xs uppercase tracking-widest text-muted-foreground mb-3">{s.label}</div>
-            <div className="space-y-2">
-              {data.filter((o: any) => o.stage === s.key).map((o: any) => (
-                <div key={o.id} className="p-3 bg-card rounded-md border border-border/60">
-                  <div className="text-sm font-medium">{o.title}</div>
-                  {o.amount ? <div className="text-xs text-accent mt-1">{Number(o.amount).toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}</div> : null}
-                </div>
-              ))}
+        {STAGES.map((s) => {
+          const opps = data.filter((o: any) => o.stage === s.key);
+          const stageQuotes = quotes.filter((q: any) => QUOTE_STATUS_TO_STAGE[q.status] === s.key);
+          return (
+            <div key={s.key} className="bg-secondary/40 rounded-lg p-3 min-h-[300px]">
+              <div className="flex items-center justify-between mb-3">
+                <div className="text-xs uppercase tracking-widest text-muted-foreground">{s.label}</div>
+                <div className="text-[10px] text-muted-foreground">{opps.length + stageQuotes.length}</div>
+              </div>
+              <div className="space-y-2">
+                {opps.map((o: any) => (
+                  <div key={o.id} className="p-3 bg-card rounded-md border border-border/60">
+                    <div className="text-sm font-medium">{o.title}</div>
+                    {o.amount ? (
+                      <div className="text-xs text-accent mt-1">{euros(Number(o.amount))}</div>
+                    ) : null}
+                  </div>
+                ))}
+                {stageQuotes.map((q: any) => (
+                  <Link
+                    key={q.id}
+                    to="/finance"
+                    className="block p-3 bg-card rounded-md border border-accent/40 hover:border-accent transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] uppercase tracking-widest text-accent">Devis</span>
+                      <span className="font-mono text-[10px] text-muted-foreground">{q.number}</span>
+                    </div>
+                    <div className="text-sm font-medium mt-1 truncate">
+                      {q.client?.name ?? "Sans client"}
+                    </div>
+                    <div className="text-xs text-accent mt-1">{euros(Number(q.total))}</div>
+                  </Link>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
