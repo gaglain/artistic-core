@@ -172,7 +172,14 @@ function TasksModule() {
     const ids = Array.from(selected);
     if (ids.length === 0) return;
     const form = new FormData(e.currentTarget);
-    const patch: Record<string, any> = {};
+    const patch: {
+      status?: string;
+      completed_at?: string | null;
+      priority?: string;
+      project_id?: string | null;
+      due_date?: string;
+      hourly_rate?: number;
+    } = {};
     const status = String(form.get("status") || "");
     const priority = String(form.get("priority") || "");
     const projectRaw = form.get("project_id");
