@@ -93,6 +93,9 @@ function TasksModule() {
   const [fStatus, setFStatus] = useState<string>("open");
   const [fDue, setFDue] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("created_desc");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const filtered = useMemo(() => {
     const now = new Date();
@@ -141,6 +144,87 @@ function TasksModule() {
     });
     return list;
   }, [data, search, fProject, fClient, fPriority, fStatus, fDue, sortBy]);
+
+  const visibleIds = useMemo(() => filtered.map((t: any) => t.id as string), [filtered]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
+
+  function toggleOne(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+  function toggleAllVisible() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id));
+      else visibleIds.forEach((id) => next.add(id));
+      return next;
+    });
+  }
+  function clearSelection() {
+    setSelected(new Set());
+  }
+
+  async function bulkApply(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    const form = new FormData(e.currentTarget);
+    const patch: {
+      status?: string;
+      completed_at?: string | null;
+      priority?: string;
+      project_id?: string | null;
+      due_date?: string;
+      hourly_rate?: number;
+    } = {};
+    const status = String(form.get("status") || "");
+    const priority = String(form.get("priority") || "");
+    const projectRaw = form.get("project_id");
+    const dueRaw = form.get("due_date");
+    const rateRaw = form.get("hourly_rate");
+    if (status) {
+      patch.status = status;
+      patch.completed_at = status === "done" ? new Date().toISOString() : null;
+    }
+    if (priority) patch.priority = priority;
+    if (projectRaw !== null && projectRaw !== "__keep__") {
+      patch.project_id = projectRaw ? String(projectRaw) : null;
+    }
+    if (typeof dueRaw === "string" && dueRaw !== "" && dueRaw !== "__keep__") {
+      patch.due_date = new Date(dueRaw).toISOString();
+    }
+    if (typeof rateRaw === "string" && rateRaw !== "" && rateRaw !== "__keep__") {
+      patch.hourly_rate = Number(rateRaw);
+    }
+    if (Object.keys(patch).length === 0) {
+      toast.error("Rien à modifier — choisis au moins un champ.");
+      return;
+    }
+    setBulkBusy(true);
+    const { error } = await supabase.from("tasks").update(patch).in("id", ids);
+    setBulkBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(`${ids.length} tâche(s) modifiée(s).`);
+    setBulkOpen(false);
+    clearSelection();
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
+
+  async function bulkDelete() {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    if (!confirm(`Supprimer ${ids.length} tâche(s) ? Cette action est irréversible.`)) return;
+    setBulkBusy(true);
+    const { error } = await supabase.from("tasks").delete().in("id", ids);
+    setBulkBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(`${ids.length} tâche(s) supprimée(s).`);
+    clearSelection();
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
 
   const activeFilterCount = [
     search.trim() ? 1 : 0,
@@ -357,7 +441,15 @@ function TasksModule() {
         </div>
 
         <TabsContent value="list">
-          <ListView tasks={filtered} onOpen={setDetailTask} onToggle={toggle} />
+          <ListView
+            tasks={filtered}
+            onOpen={setDetailTask}
+            onToggle={toggle}
+            selected={selected}
+            onToggleSelect={toggleOne}
+            allSelected={allVisibleSelected}
+            onToggleAll={toggleAllVisible}
+          />
         </TabsContent>
         <TabsContent value="kanban">
           <KanbanView tasks={filtered} onOpen={setDetailTask} onSetStatus={setStatus} />
@@ -368,6 +460,73 @@ function TasksModule() {
       </Tabs>
 
       <TaskDetailDialog task={detailTask} onClose={() => setDetailTask(null)} projects={projects} />
+
+      {selected.size > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-card border border-border shadow-lg rounded-full px-4 py-2 flex items-center gap-3">
+          <span className="text-sm font-medium">{selected.size} sélectionnée{selected.size > 1 ? "s" : ""}</span>
+          <div className="h-4 w-px bg-border" />
+          <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)} disabled={bulkBusy}>Modifier</Button>
+          <Button size="sm" variant="outline" onClick={bulkDelete} disabled={bulkBusy} className="text-destructive hover:text-destructive">
+            <Trash2 className="h-3.5 w-3.5 mr-1" /> Supprimer
+          </Button>
+          <Button size="sm" variant="ghost" onClick={clearSelection} disabled={bulkBusy}>Annuler</Button>
+        </div>
+      )}
+
+      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl">Modifier {selected.size} tâche(s)</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={bulkApply} className="space-y-4">
+            <p className="text-xs text-muted-foreground">Laisse « Conserver » pour ne pas toucher au champ.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Statut</Label>
+                <select name="status" defaultValue="" className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                  <option value="">Conserver</option>
+                  {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                </select>
+              </div>
+              <div>
+                <Label>Priorité</Label>
+                <select name="priority" defaultValue="" className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                  <option value="">Conserver</option>
+                  <option value="low">Basse</option>
+                  <option value="normal">Normale</option>
+                  <option value="high">Haute</option>
+                  <option value="urgent">Urgente</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <Label>Projet</Label>
+              <select name="project_id" defaultValue="__keep__" className="w-full h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                <option value="__keep__">Conserver</option>
+                <option value="">— Aucun —</option>
+                {projects.map((p: any) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Échéance</Label>
+                <Input name="due_date" type="date" />
+                <p className="text-[10px] text-muted-foreground mt-1">Vide = conserver.</p>
+              </div>
+              <div>
+                <Label>Taux €/h</Label>
+                <Input name="hourly_rate" type="number" min={0} step={1} placeholder="Conserver" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setBulkOpen(false)} disabled={bulkBusy}>Annuler</Button>
+              <Button type="submit" disabled={bulkBusy} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                {bulkBusy ? "Application…" : "Appliquer"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -407,14 +566,47 @@ function TaskMeta({ t }: { t: any }) {
   );
 }
 
-function ListView({ tasks, onOpen, onToggle }: { tasks: any[]; onOpen: (t: any) => void; onToggle: (t: any) => void }) {
+function ListView({
+  tasks,
+  onOpen,
+  onToggle,
+  selected,
+  onToggleSelect,
+  allSelected,
+  onToggleAll,
+}: {
+  tasks: any[];
+  onOpen: (t: any) => void;
+  onToggle: (t: any) => void;
+  selected: Set<string>;
+  onToggleSelect: (id: string) => void;
+  allSelected: boolean;
+  onToggleAll: () => void;
+}) {
   if (tasks.length === 0) {
     return <div className="p-12 text-center border border-dashed border-border rounded-lg"><p className="text-muted-foreground">Aucune tâche.</p></div>;
   }
   return (
     <div className="border border-border/60 rounded-lg divide-y divide-border/60 bg-card">
+      <div className="p-2 pl-3 flex items-center gap-3 bg-secondary/30 text-xs">
+        <Checkbox checked={allSelected} onCheckedChange={onToggleAll} aria-label="Tout sélectionner" />
+        <span className="text-muted-foreground uppercase tracking-widest text-[10px]">
+          {allSelected ? "Tout désélectionner" : "Tout sélectionner"}
+        </span>
+      </div>
       {tasks.map((t) => (
-        <div key={t.id} className="p-3 flex items-start gap-3 hover:bg-secondary/30 cursor-pointer" onClick={() => onOpen(t)}>
+        <div
+          key={t.id}
+          className={`p-3 flex items-start gap-3 hover:bg-secondary/30 cursor-pointer ${selected.has(t.id) ? "bg-accent/5" : ""}`}
+          onClick={() => onOpen(t)}
+        >
+          <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
+            <Checkbox
+              checked={selected.has(t.id)}
+              onCheckedChange={() => onToggleSelect(t.id)}
+              aria-label="Sélectionner la tâche"
+            />
+          </div>
           <div onClick={(e) => e.stopPropagation()}>
             <Checkbox checked={t.status === "done"} onCheckedChange={() => onToggle(t)} />
           </div>
