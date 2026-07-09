@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Download, Trash2, FileText, ArrowRightCircle } from "lucide-react";
+import { Plus, Download, Trash2, FileText, ArrowRightCircle, Printer } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -205,6 +205,22 @@ function InvoicesTab() {
     URL.revokeObjectURL(url);
   }
 
+  async function exportPdf(inv: any) {
+    setBusy(inv.id);
+    try {
+      const { data: items } = await supabase
+        .from("invoice_items")
+        .select("description,quantity,unit_price,total,position")
+        .eq("invoice_id", inv.id)
+        .order("position");
+      openInvoicePdf(inv, items ?? []);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Export impossible.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end gap-2">
@@ -251,6 +267,7 @@ function InvoicesTab() {
                   <td className="px-4 py-3 text-right font-medium">{euros(Number(i.total))}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <Button size="sm" variant="ghost" onClick={() => setEditing(i)} title="Détails"><FileText className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => exportPdf(i)} title="Exporter en PDF"><Printer className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" disabled={busy === i.id || !i.client_id} onClick={() => sendToClient(i.id)}>Envoyer</Button>
                     {i.kind === "quote" && i.status === "accepted" && (
                       <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => convertToInvoice(i)} title="Convertir en facture">
