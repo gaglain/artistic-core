@@ -823,6 +823,30 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          notify_invoice: boolean
+          notify_lead: boolean
+          notify_validation: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          notify_invoice?: boolean
+          notify_lead?: boolean
+          notify_validation?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          notify_invoice?: boolean
+          notify_lead?: boolean
+          notify_validation?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           body: string | null

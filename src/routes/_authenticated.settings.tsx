@@ -9,6 +9,32 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { saveMyPushToken } from "@/lib/push.functions";
 import { ensurePushSupported, registerPushToken } from "@/integrations/firebase/messaging";
+import { Switch } from "@/components/ui/switch";
+
+type Prefs = {
+  notify_lead: boolean;
+  notify_validation: boolean;
+  notify_invoice: boolean;
+};
+const DEFAULT_PREFS: Prefs = {
+  notify_lead: true,
+  notify_validation: true,
+  notify_invoice: true,
+};
+const PREF_LABELS: Record<keyof Prefs, { title: string; desc: string }> = {
+  notify_lead: {
+    title: "Nouveau contact / lead",
+    desc: "Un visiteur envoie le formulaire de contact.",
+  },
+  notify_validation: {
+    title: "Demandes de validation",
+    desc: "Un document, devis ou livrable attend votre validation.",
+  },
+  notify_invoice: {
+    title: "Facture émise",
+    desc: "Une nouvelle facture a été créée ou envoyée.",
+  },
+};
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Réglages — Studio OS" }] }),
@@ -21,11 +47,14 @@ function SettingsPage() {
   const [pushBusy, setPushBusy] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushSupported, setPushSupported] = useState(false);
+  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [userId, setUserId] = useState<string | null>(null);
   const savePushToken = useServerFn(saveMyPushToken);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return;
+      setUserId(data.user.id);
       const [p, r] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", data.user.id).maybeSingle(),
         supabase.from("user_roles").select("role").eq("user_id", data.user.id),
@@ -38,9 +67,29 @@ function SettingsPage() {
         .eq("user_id", data.user.id)
         .limit(1);
       setPushEnabled((subs?.length ?? 0) > 0);
+      const { data: pref } = await supabase
+        .from("notification_preferences")
+        .select("notify_lead, notify_validation, notify_invoice")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+      if (pref) setPrefs(pref as Prefs);
     });
     ensurePushSupported().then(setPushSupported);
   }, []);
+
+  async function togglePref(key: keyof Prefs, value: boolean) {
+    if (!userId) return;
+    const previous = prefs;
+    const next = { ...prefs, [key]: value };
+    setPrefs(next);
+    const { error } = await supabase
+      .from("notification_preferences")
+      .upsert({ user_id: userId, ...next }, { onConflict: "user_id" });
+    if (error) {
+      setPrefs(previous);
+      toast.error("Impossible d'enregistrer la préférence.");
+    }
+  }
 
   async function enablePush() {
     setPushBusy(true);
@@ -132,6 +181,30 @@ function SettingsPage() {
                 </Button>
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle className="font-serif">Préférences de notifications</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Choisissez les événements pour lesquels vous souhaitez recevoir une alerte (push + notifications in-app).
+            </p>
+            <div className="divide-y divide-border/60">
+              {(Object.keys(PREF_LABELS) as (keyof Prefs)[]).map((key) => (
+                <div key={key} className="flex items-center justify-between gap-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{PREF_LABELS[key].title}</p>
+                    <p className="text-xs text-muted-foreground">{PREF_LABELS[key].desc}</p>
+                  </div>
+                  <Switch
+                    checked={prefs[key]}
+                    onCheckedChange={(v) => togglePref(key, v)}
+                    disabled={!userId}
+                  />
+                </div>
+              ))}
+            </div>
           </CardContent>
         </Card>
 

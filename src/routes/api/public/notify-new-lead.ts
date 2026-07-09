@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/public/notify-new-lead")({
           return new Response("Expired", { status: 410 });
         }
 
-        // Collect FCM tokens of admins
+        // Collect FCM tokens of admins who opted in to lead notifications
         const { data: admins } = await supabaseAdmin
           .from("user_roles")
           .select("user_id")
@@ -37,10 +37,22 @@ export const Route = createFileRoute("/api/public/notify-new-lead")({
         const adminIds = (admins ?? []).map((a) => a.user_id);
         if (adminIds.length === 0) return Response.json({ sent: 0 });
 
+        // Filter out admins who disabled the "lead" notification kind.
+        // Missing row = default enabled (true).
+        const { data: prefs } = await supabaseAdmin
+          .from("notification_preferences")
+          .select("user_id, notify_lead")
+          .in("user_id", adminIds);
+        const disabled = new Set(
+          (prefs ?? []).filter((p) => p.notify_lead === false).map((p) => p.user_id),
+        );
+        const optedIn = adminIds.filter((id) => !disabled.has(id));
+        if (optedIn.length === 0) return Response.json({ sent: 0 });
+
         const { data: subs } = await supabaseAdmin
           .from("push_subscriptions")
           .select("token")
-          .in("user_id", adminIds);
+          .in("user_id", optedIn);
         const tokens = (subs ?? []).map((s) => s.token);
 
         const { sendPushToTokens } = await import("@/lib/fcm.server");
