@@ -3,6 +3,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { NotificationBell } from "@/components/notification-bell";
+import { InboxBell } from "@/components/inbox-bell";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -25,8 +26,8 @@ function AuthenticatedLayout() {
           <header className="h-14 flex items-center justify-between border-b border-border/60 px-4 sticky top-0 bg-background/90 backdrop-blur z-30">
             <SidebarTrigger />
             <div className="flex items-center gap-2">
+              <InboxBell />
               <NotificationBell />
-              <div className="text-xs text-muted-foreground hidden sm:block">Studio OS</div>
             </div>
           </header>
           <main className="flex-1 overflow-y-auto">
