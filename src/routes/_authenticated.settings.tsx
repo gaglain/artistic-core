@@ -12,6 +12,7 @@ import { sendTestEmail } from "@/lib/mail.functions";
 import { ensurePushSupported, registerPushToken } from "@/integrations/firebase/messaging";
 import { Switch } from "@/components/ui/switch";
 import { BillingSettingsCard } from "@/components/billing-settings-card";
+import { EmailTemplatesCard } from "@/components/email-templates-card";
 
 type Prefs = {
   notify_lead: boolean;
@@ -251,6 +252,8 @@ function SettingsPage() {
         </Card>
 
         <BillingSettingsCard />
+
+        <EmailTemplatesCard />
 
         <Card>
           <CardHeader><CardTitle className="font-serif">À venir</CardTitle></CardHeader>
