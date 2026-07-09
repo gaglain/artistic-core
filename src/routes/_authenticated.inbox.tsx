@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Mail, Archive, MailOpen } from "lucide-react";
+import { Plus, Mail, Archive, MailOpen, RefreshCw } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -55,7 +55,29 @@ function InboxList() {
   const [selected, setSelected] = useState<any>(null);
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
+  const [polling, setPolling] = useState(false);
   const doReply = useServerFn(replyInboundEmail);
+
+  async function poll() {
+    setPolling(true);
+    try {
+      const res = await fetch("/api/public/hooks/inbox-poll", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        },
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const json = (await res.json()) as { inserted: number };
+      toast.success(json.inserted > 0 ? `${json.inserted} nouvel(s) email(s).` : "Aucun nouvel email.");
+      qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Impossible de relever la boîte.");
+    } finally {
+      setPolling(false);
+    }
+  }
 
   async function sendReply() {
     if (!selected || !replyText.trim()) return;
@@ -103,6 +125,9 @@ function InboxList() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
+        <Button size="sm" variant="outline" disabled={polling} onClick={poll} className="mr-2">
+          <RefreshCw className={`h-4 w-4 mr-1 ${polling ? "animate-spin" : ""}`} /> {polling ? "Relève…" : "Relever IMAP"}
+        </Button>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground">
