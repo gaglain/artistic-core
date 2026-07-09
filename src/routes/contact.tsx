@@ -75,17 +75,29 @@ function ContactPage() {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.from("leads").insert({
-      full_name: parsed.data.full_name,
-      email: parsed.data.email,
-      company: parsed.data.company || null,
-      activity_type: parsed.data.activity_type || null,
-      message: parsed.data.message,
-    });
+    const { data: inserted, error } = await supabase
+      .from("leads")
+      .insert({
+        full_name: parsed.data.full_name,
+        email: parsed.data.email,
+        company: parsed.data.company || null,
+        activity_type: parsed.data.activity_type || null,
+        message: parsed.data.message,
+      })
+      .select("id")
+      .maybeSingle();
     setLoading(false);
     if (error) {
       toast.error("Impossible d'envoyer le message. Réessayez.");
       return;
+    }
+    if (inserted?.id) {
+      // Fire-and-forget push notification to admins
+      fetch("/api/public/notify-new-lead", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ leadId: inserted.id }),
+      }).catch(() => {});
     }
     setSent(true);
     toast.success("Message envoyé. Je reviens vers vous rapidement.");

@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { saveMyPushToken } from "@/lib/push.functions";
+import { ensurePushSupported, registerPushToken } from "@/integrations/firebase/messaging";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Réglages — Studio OS" }] }),
@@ -15,6 +18,10 @@ export const Route = createFileRoute("/_authenticated/settings")({
 function SettingsPage() {
   const [profile, setProfile] = useState<any>(null);
   const [roles, setRoles] = useState<string[]>([]);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushSupported, setPushSupported] = useState(false);
+  const savePushToken = useServerFn(saveMyPushToken);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -25,8 +32,29 @@ function SettingsPage() {
       ]);
       setProfile(p.data);
       setRoles((r.data ?? []).map((x: any) => x.role));
+      const { data: subs } = await supabase
+        .from("push_subscriptions")
+        .select("id")
+        .eq("user_id", data.user.id)
+        .limit(1);
+      setPushEnabled((subs?.length ?? 0) > 0);
     });
+    ensurePushSupported().then(setPushSupported);
   }, []);
+
+  async function enablePush() {
+    setPushBusy(true);
+    try {
+      const token = await registerPushToken();
+      await savePushToken({ data: { token, userAgent: navigator.userAgent } });
+      setPushEnabled(true);
+      toast.success("Notifications push activées.");
+    } catch (e: any) {
+      toast.error(e?.message || "Activation impossible.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -78,6 +106,35 @@ function SettingsPage() {
       </div>
 
       <div className="mt-8 space-y-4">
+        <Card>
+          <CardHeader><CardTitle className="font-serif">Notifications push</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {!pushSupported ? (
+              <p className="text-sm text-muted-foreground">
+                Ce navigateur ne supporte pas les notifications push. Utilisez Chrome, Edge ou Firefox sur desktop, ou installez l'app sur Android.
+              </p>
+            ) : pushEnabled ? (
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-sm text-muted-foreground">
+                  Notifications activées sur cet appareil. Vous recevrez une alerte pour chaque nouveau contact.
+                </p>
+                <Button variant="outline" onClick={enablePush} disabled={pushBusy}>
+                  Réactiver
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-sm text-muted-foreground">
+                  Recevez une notification instantanée sur cet appareil dès qu'un nouveau contact est créé.
+                </p>
+                <Button onClick={enablePush} disabled={pushBusy} className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                  {pushBusy ? "Activation…" : "Activer les notifications"}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader><CardTitle className="font-serif">À venir</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground grid md:grid-cols-2 gap-x-6 gap-y-2">
