@@ -37,7 +37,6 @@ const inboxQuery = queryOptions({
     const { data } = await (supabase as any)
       .from("inbound_emails")
       .select("*, client:clients(name)")
-      .eq("is_archived", false)
       .order("received_at", { ascending: false });
     return data ?? [];
   },
@@ -74,6 +73,7 @@ function InboxList() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sending, setSending] = useState(false);
   const [polling, setPolling] = useState(false);
+  const [filter, setFilter] = useState<"unread" | "all" | "archived">("unread");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const doReply = useServerFn(replyInboundEmail);
 
@@ -190,9 +190,44 @@ function InboxList() {
     qc.invalidateQueries({ queryKey: ["inbound-emails"] });
   }
 
+  async function unarchive(id: string) {
+    await (supabase as any).from("inbound_emails").update({ is_archived: false }).eq("id", id);
+    qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+  }
+  async function toggleRead(m: any) {
+    await (supabase as any).from("inbound_emails").update({ is_read: !m.is_read }).eq("id", m.id);
+    qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+    qc.invalidateQueries({ queryKey: ["inbox-recent"] });
+  }
+
+  const visible = data.filter((m: any) =>
+    filter === "archived" ? m.is_archived : !m.is_archived && (filter === "all" || !m.is_read),
+  );
+  const counts = {
+    unread: data.filter((m: any) => !m.is_archived && !m.is_read).length,
+    all: data.filter((m: any) => !m.is_archived).length,
+    archived: data.filter((m: any) => m.is_archived).length,
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-md border border-border/60 bg-secondary/30 p-0.5 text-xs">
+          {(["unread", "all", "archived"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setFilter(k)}
+              className={`px-3 py-1.5 rounded-sm transition-colors ${
+                filter === k ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {k === "unread" ? "Non lus" : k === "all" ? "Tous" : "Archivés"}
+              <span className="ml-1.5 text-muted-foreground">{counts[k]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
         <Button size="sm" variant="outline" disabled={polling} onClick={poll} className="mr-2">
           <RefreshCw className={`h-4 w-4 mr-1 ${polling ? "animate-spin" : ""}`} /> {polling ? "Relève…" : "Relever IMAP"}
         </Button>
@@ -215,19 +250,24 @@ function InboxList() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
-      {data.length === 0 ? (
+      {visible.length === 0 ? (
         <div className="p-12 text-center border border-dashed rounded-lg">
           <Mail className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
-          <h3 className="font-serif text-2xl mb-2">Boîte vide</h3>
+          <h3 className="font-serif text-2xl mb-2">
+            {filter === "unread" ? "Aucun message non lu" : filter === "archived" ? "Aucun archivé" : "Boîte vide"}
+          </h3>
           <p className="text-muted-foreground text-sm">
-            Enregistrez manuellement un email, ou connectez un webhook Resend/IMAP vers <code>inbound_emails</code> pour recevoir automatiquement.
+            {filter === "unread"
+              ? "Basculez sur « Tous » pour voir les messages lus."
+              : "Aucun email à afficher dans cette vue."}
           </p>
         </div>
       ) : (
         <div className="grid gap-2">
-          {data.map((m: any) => (
+          {visible.map((m: any) => (
             <Card key={m.id} className={`cursor-pointer transition-colors ${!m.is_read ? "border-accent/50" : ""}`} onClick={() => openMail(m)}>
               <CardContent className="p-4 flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
@@ -235,11 +275,35 @@ function InboxList() {
                     {!m.is_read ? <Mail className="h-4 w-4 text-accent" /> : <MailOpen className="h-4 w-4 text-muted-foreground" />}
                     <span className={`text-sm ${!m.is_read ? "font-semibold" : ""}`}>{m.from_name || m.from_email}</span>
                     {m.client && <Badge variant="secondary" className="text-xs">{m.client.name}</Badge>}
+                    {m.is_archived && <Badge variant="outline" className="text-[10px]">Archivé</Badge>}
                   </div>
                   <div className="text-sm truncate">{m.subject || "(sans sujet)"}</div>
                   <div className="text-xs text-muted-foreground truncate">{m.body_text?.slice(0, 100)}</div>
                 </div>
-                <div className="text-xs text-muted-foreground shrink-0">{new Date(m.received_at).toLocaleDateString("fr-FR")}</div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <div className="text-xs text-muted-foreground">{new Date(m.received_at).toLocaleDateString("fr-FR")}</div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); toggleRead(m); }}
+                      className="text-[10px] text-muted-foreground hover:text-foreground"
+                    >
+                      {m.is_read ? "Marquer non lu" : "Marquer lu"}
+                    </button>
+                    {m.is_archived && (
+                      <>
+                        <span className="text-muted-foreground">·</span>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); unarchive(m.id); }}
+                          className="text-[10px] text-muted-foreground hover:text-foreground"
+                        >
+                          Désarchiver
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
               </CardContent>
             </Card>
           ))}
