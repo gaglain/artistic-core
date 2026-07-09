@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Download, Trash2, FileText, ArrowRightCircle } from "lucide-react";
+import { Plus, Download, Trash2, FileText, ArrowRightCircle, Printer } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -67,6 +67,102 @@ const STATUS_TONE: Record<string, string> = {
 
 type LineDraft = { description: string; quantity: number; unit_price: number };
 const emptyLine = (): LineDraft => ({ description: "", quantity: 1, unit_price: 0 });
+
+function escapeHtml(s: string): string {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function openInvoicePdf(inv: any, items: any[]) {
+  const label = inv.kind === "quote" ? "Devis" : inv.kind === "deposit" ? "Acompte" : "Facture";
+  const clientName = inv.client?.name ?? "—";
+  const issue = inv.issue_date ? new Date(inv.issue_date).toLocaleDateString("fr-FR") : "—";
+  const due = inv.due_date ? new Date(inv.due_date).toLocaleDateString("fr-FR") : "—";
+  const subtotal = Number(inv.subtotal ?? 0);
+  const taxRate = Number(inv.tax_rate ?? 0);
+  const taxAmount = Number(inv.tax_amount ?? 0);
+  const total = Number(inv.total ?? 0);
+  const rows = items
+    .map(
+      (it) => `
+      <tr>
+        <td>${escapeHtml(it.description)}</td>
+        <td style="text-align:right">${Number(it.quantity).toLocaleString("fr-FR")}</td>
+        <td style="text-align:right">${euros(Number(it.unit_price))}</td>
+        <td style="text-align:right">${euros(Number(it.quantity) * Number(it.unit_price))}</td>
+      </tr>`,
+    )
+    .join("");
+  const notes = inv.notes ? `<div class="notes"><h3>Notes</h3><p>${escapeHtml(inv.notes).replace(/\n/g, "<br/>")}</p></div>` : "";
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"/>
+<title>${label} ${escapeHtml(inv.number ?? "")}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Georgia, "Times New Roman", serif; color: #1a1a1a; margin: 0; padding: 48px; background: #fff; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 48px; border-bottom: 2px solid #1a1a1a; padding-bottom: 24px; }
+  .brand h1 { margin: 0; font-size: 28px; letter-spacing: 0.02em; }
+  .brand p { margin: 4px 0 0; color: #666; font-size: 13px; }
+  .doc h2 { margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 0.15em; }
+  .doc p { margin: 4px 0 0; color: #666; font-size: 13px; text-align: right; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 32px; font-size: 14px; }
+  .meta h3 { text-transform: uppercase; letter-spacing: 0.15em; font-size: 11px; color: #888; margin: 0 0 8px; font-weight: normal; }
+  table.items { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 14px; }
+  table.items th { text-align: left; text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; color: #666; font-weight: normal; border-bottom: 1px solid #1a1a1a; padding: 10px 8px; }
+  table.items td { padding: 12px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+  .totals { margin-left: auto; width: 320px; font-size: 14px; }
+  .totals .row { display: flex; justify-content: space-between; padding: 6px 0; }
+  .totals .row.total { border-top: 2px solid #1a1a1a; margin-top: 8px; padding-top: 12px; font-size: 18px; font-weight: bold; }
+  .notes { margin-top: 40px; font-size: 13px; color: #444; }
+  .notes h3 { text-transform: uppercase; letter-spacing: 0.15em; font-size: 11px; color: #888; font-weight: normal; margin: 0 0 8px; }
+  footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid #eee; font-size: 11px; color: #888; text-align: center; }
+  @media print { body { padding: 24px; } }
+</style></head><body>
+<header>
+  <div class="brand">
+    <h1>Studio Gaglain</h1>
+    <p>laurent@gaglain.fr</p>
+  </div>
+  <div class="doc">
+    <h2>${label}</h2>
+    <p>N° ${escapeHtml(inv.number ?? "")}</p>
+  </div>
+</header>
+<div class="meta">
+  <div>
+    <h3>Client</h3>
+    <div><strong>${escapeHtml(clientName)}</strong></div>
+  </div>
+  <div style="text-align:right">
+    <h3>Dates</h3>
+    <div>Émission : ${issue}</div>
+    <div>Échéance : ${due}</div>
+  </div>
+</div>
+<table class="items">
+  <thead><tr><th>Description</th><th style="text-align:right">Qté</th><th style="text-align:right">PU HT</th><th style="text-align:right">Total HT</th></tr></thead>
+  <tbody>${rows || `<tr><td colspan="4" style="color:#999;padding:24px 8px">Aucune ligne</td></tr>`}</tbody>
+</table>
+<div class="totals">
+  <div class="row"><span>Sous-total HT</span><span>${euros(subtotal)}</span></div>
+  <div class="row"><span>TVA (${taxRate}%)</span><span>${euros(taxAmount)}</span></div>
+  <div class="row total"><span>Total TTC</span><span>${euros(total)}</span></div>
+</div>
+${notes}
+<footer>Document généré le ${new Date().toLocaleDateString("fr-FR")} — Studio Gaglain</footer>
+<script>window.addEventListener('load', () => setTimeout(() => window.print(), 250));</script>
+</body></html>`;
+  const w = window.open("", "_blank");
+  if (!w) {
+    toast.error("Ouverture bloquée. Autorisez les pop-ups pour exporter.");
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+}
 
 function FinancePage() {
   return (
@@ -205,6 +301,22 @@ function InvoicesTab() {
     URL.revokeObjectURL(url);
   }
 
+  async function exportPdf(inv: any) {
+    setBusy(inv.id);
+    try {
+      const { data: items } = await supabase
+        .from("invoice_items")
+        .select("description,quantity,unit_price,total,position")
+        .eq("invoice_id", inv.id)
+        .order("position");
+      openInvoicePdf(inv, items ?? []);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Export impossible.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end gap-2">
@@ -251,6 +363,7 @@ function InvoicesTab() {
                   <td className="px-4 py-3 text-right font-medium">{euros(Number(i.total))}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <Button size="sm" variant="ghost" onClick={() => setEditing(i)} title="Détails"><FileText className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => exportPdf(i)} title="Exporter en PDF"><Printer className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" disabled={busy === i.id || !i.client_id} onClick={() => sendToClient(i.id)}>Envoyer</Button>
                     {i.kind === "quote" && i.status === "accepted" && (
                       <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => convertToInvoice(i)} title="Convertir en facture">
@@ -583,6 +696,33 @@ function InvoiceEditor({
 
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={onClose}>Annuler</Button>
+              {!isNew && (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    openInvoicePdf(
+                      {
+                        ...invoice,
+                        subtotal,
+                        tax_rate: taxRate,
+                        tax_amount: taxAmount,
+                        total,
+                        notes,
+                        due_date: dueDate,
+                        issue_date: issueDate,
+                        kind: effectiveKind,
+                      },
+                      lines.map((l) => ({
+                        description: l.description,
+                        quantity: l.quantity,
+                        unit_price: l.unit_price,
+                      })),
+                    )
+                  }
+                >
+                  <Printer className="h-4 w-4 mr-1" /> Export PDF
+                </Button>
+              )}
               <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={saving} onClick={save}>
                 {saving ? "…" : isNew ? "Créer" : "Enregistrer"}
               </Button>
