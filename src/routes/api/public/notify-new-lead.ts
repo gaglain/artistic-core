@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/public/notify-new-lead")({
         // Verify the lead exists and was created recently (anti-spam)
         const { data: lead } = await supabaseAdmin
           .from("leads")
-          .select("id, full_name, message, created_at")
+          .select("id, full_name, email, message, created_at")
           .eq("id", parsed.leadId)
           .maybeSingle();
         if (!lead) return new Response("Not found", { status: 404 });
@@ -27,6 +27,31 @@ export const Route = createFileRoute("/api/public/notify-new-lead")({
         const ageMs = Date.now() - new Date(lead.created_at).getTime();
         if (ageMs > 5 * 60 * 1000) {
           return new Response("Expired", { status: 410 });
+        }
+
+        // Fire-and-forget acknowledgment email to the lead
+        if (lead.email) {
+          try {
+            const { sendMail } = await import("@/lib/mailer.server");
+            const safeName = (lead.full_name || "").replace(/[<>]/g, "");
+            const safeMsg = (lead.message || "").replace(/[<>]/g, "");
+            await sendMail({
+              to: lead.email,
+              subject: "Bien reçu — Studio Gaglain",
+              replyTo: "laurent@gaglain.fr",
+              html: `
+                <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111">
+                  <h2 style="font-weight:500;margin:0 0 16px">Bonjour ${safeName},</h2>
+                  <p>Merci pour votre message. Je l'ai bien reçu et je reviens vers vous sous 48 heures ouvrées.</p>
+                  <p style="color:#666;font-size:14px;margin-top:24px">Pour rappel, votre message :</p>
+                  <blockquote style="border-left:3px solid #ddd;padding:8px 16px;color:#444;font-size:14px;white-space:pre-wrap">${safeMsg}</blockquote>
+                  <p style="margin-top:32px">À très vite,<br/>Laurent — Studio Gaglain</p>
+                </div>
+              `,
+            });
+          } catch (e) {
+            console.error("Lead ack email failed:", e);
+          }
         }
 
         // Collect FCM tokens of admins who opted in to lead notifications
