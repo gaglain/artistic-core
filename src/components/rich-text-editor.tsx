@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, Strikethrough,
   CheckSquare, Heading1, Heading2, Heading3, Type, Quote, Minus, Code2, Image as ImageIcon, Table as TableIcon,
+  Plus, Trash2, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowDownToLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -64,6 +65,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashPos, setSlashPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const slashRangeRef = useRef<Range | null>(null);
+  const [tableUI, setTableUI] = useState<{ top: number; left: number } | null>(null);
 
   // Only sync when the external value differs from the DOM (avoids caret jump on typing).
   useEffect(() => {
@@ -85,6 +87,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   function handleInput() {
     if (ref.current) onChange(ref.current.innerHTML);
     updateSlashState();
+    updateTableUI();
   }
 
   function addLink() {
@@ -217,6 +220,136 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
       else target.removeAttribute("checked");
       if (ref.current) onChange(ref.current.innerHTML);
     }
+    updateTableUI();
+  }
+
+  // ---- Table editing ----
+  function currentCell(): HTMLTableCellElement | null {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    let node: Node | null = sel.getRangeAt(0).startContainer;
+    while (node && node !== ref.current) {
+      if (node instanceof HTMLElement && (node.tagName === "TD" || node.tagName === "TH")) {
+        return node as HTMLTableCellElement;
+      }
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  function updateTableUI() {
+    const cell = currentCell();
+    const host = ref.current?.getBoundingClientRect();
+    if (!cell || !host) {
+      if (tableUI) setTableUI(null);
+      return;
+    }
+    const table = cell.closest("table");
+    if (!table) {
+      if (tableUI) setTableUI(null);
+      return;
+    }
+    const rect = table.getBoundingClientRect();
+    setTableUI({ top: rect.top - host.top - 34, left: rect.left - host.left });
+  }
+
+  function commit() {
+    if (ref.current) onChange(ref.current.innerHTML);
+  }
+
+  function focusCell(cell: HTMLTableCellElement | null) {
+    if (!cell) return;
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    range.collapse(true);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    updateTableUI();
+  }
+
+  function addRow(where: "above" | "below") {
+    const cell = currentCell();
+    if (!cell) return;
+    const row = cell.parentElement as HTMLTableRowElement | null;
+    const table = cell.closest("table");
+    if (!row || !table) return;
+    const cols = row.cells.length;
+    const newRow = document.createElement("tr");
+    for (let i = 0; i < cols; i++) {
+      const td = document.createElement("td");
+      td.innerHTML = "<br/>";
+      newRow.appendChild(td);
+    }
+    row.parentElement?.insertBefore(newRow, where === "above" ? row : row.nextSibling);
+    commit();
+    focusCell(newRow.cells[0]);
+  }
+
+  function addCol(where: "left" | "right") {
+    const cell = currentCell();
+    if (!cell) return;
+    const table = cell.closest("table");
+    const row = cell.parentElement as HTMLTableRowElement | null;
+    if (!table || !row) return;
+    const idx = cell.cellIndex + (where === "right" ? 1 : 0);
+    const rows = table.querySelectorAll("tr");
+    rows.forEach((tr) => {
+      const isHead = tr.parentElement?.tagName === "THEAD" || tr.cells[0]?.tagName === "TH";
+      const newCell = document.createElement(isHead ? "th" : "td");
+      newCell.innerHTML = isHead ? "Col" : "<br/>";
+      const ref = tr.cells[idx] ?? null;
+      tr.insertBefore(newCell, ref);
+    });
+    commit();
+    focusCell(row.cells[idx] as HTMLTableCellElement);
+  }
+
+  function deleteRow() {
+    const cell = currentCell();
+    if (!cell) return;
+    const row = cell.parentElement as HTMLTableRowElement | null;
+    const table = cell.closest("table");
+    if (!row || !table) return;
+    const allRows = table.querySelectorAll("tr");
+    if (allRows.length <= 1) return deleteTable();
+    const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLTableRowElement | null;
+    row.remove();
+    commit();
+    focusCell(next?.cells[cell.cellIndex] ?? null);
+  }
+
+  function deleteCol() {
+    const cell = currentCell();
+    if (!cell) return;
+    const table = cell.closest("table");
+    if (!table) return;
+    const idx = cell.cellIndex;
+    const rows = table.querySelectorAll("tr");
+    if (rows[0]?.cells.length <= 1) return deleteTable();
+    rows.forEach((tr) => tr.cells[idx]?.remove());
+    commit();
+    updateTableUI();
+  }
+
+  function clearCell() {
+    const cell = currentCell();
+    if (!cell) return;
+    cell.innerHTML = "<br/>";
+    commit();
+    focusCell(cell);
+  }
+
+  function deleteTable() {
+    const cell = currentCell();
+    if (!cell) return;
+    const table = cell.closest("table");
+    if (!table) return;
+    const p = document.createElement("p");
+    p.innerHTML = "<br/>";
+    table.parentElement?.replaceChild(p, table);
+    commit();
+    setTableUI(null);
   }
 
   const btn =
@@ -253,13 +386,30 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
         suppressContentEditableWarning
         onInput={handleInput}
         onKeyDown={onKeyDown}
-        onKeyUp={updateSlashState}
+        onKeyUp={() => { updateSlashState(); updateTableUI(); }}
         onPaste={onPaste}
         onClick={onClick}
         data-placeholder={placeholder}
-        className="prose prose-sm max-w-none px-3 py-2 text-sm focus:outline-none [&_a]:text-accent [&_a]:underline [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_p[data-todo]]:flex [&_p[data-todo]]:items-start [&_p[data-todo]]:gap-2 [&_p[data-todo]>input]:mt-1 [&_p[data-todo]>input:checked+span]:line-through [&_p[data-todo]>input:checked+span]:text-muted-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_img]:rounded-md [&_img]:max-w-full [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_pre]:bg-secondary [&_pre]:rounded-md [&_pre]:p-2 [&_pre]:text-xs [&_hr]:my-2 [&_table]:w-full [&_table]:border-collapse [&_table]:my-2 [&_th]:border [&_th]:border-border [&_th]:bg-secondary [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-medium [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_td]:align-top"
+        className="prose prose-sm max-w-none px-3 py-2 text-sm focus:outline-none [&_a]:text-accent [&_a]:underline [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_p[data-todo]]:flex [&_p[data-todo]]:items-start [&_p[data-todo]]:gap-2 [&_p[data-todo]>input]:mt-1 [&_p[data-todo]>input:checked+span]:line-through [&_p[data-todo]>input:checked+span]:text-muted-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_img]:rounded-md [&_img]:max-w-full [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_pre]:bg-secondary [&_pre]:rounded-md [&_pre]:p-2 [&_pre]:text-xs [&_hr]:my-2 [&_table]:w-full [&_table]:border-collapse [&_table]:my-2 [&_th]:border [&_th]:border-border [&_th]:bg-secondary [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-medium [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_td:focus]:outline-2 [&_td:focus]:outline-accent [&_th:focus]:outline-2 [&_th:focus]:outline-accent"
         style={{ minHeight }}
       />
+      {tableUI && (
+        <div
+          className="absolute z-40 flex items-center gap-0.5 rounded-md border border-border bg-popover px-1 py-1 shadow-md"
+          style={{ top: Math.max(0, tableUI.top), left: tableUI.left }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => addRow("above")} aria-label="Ligne au-dessus" title="Ligne au-dessus"><ArrowUpToLine className="h-4 w-4" /></Button>
+          <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => addRow("below")} aria-label="Ligne en-dessous" title="Ligne en-dessous"><ArrowDownToLine className="h-4 w-4" /></Button>
+          <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => addCol("left")} aria-label="Colonne à gauche" title="Colonne à gauche"><ArrowLeftToLine className="h-4 w-4" /></Button>
+          <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => addCol("right")} aria-label="Colonne à droite" title="Colonne à droite"><ArrowRightToLine className="h-4 w-4" /></Button>
+          <span className="mx-1 h-5 w-px bg-border" />
+          <Button type="button" variant="ghost" size="sm" className={btn} onClick={clearCell} aria-label="Vider la cellule" title="Vider la cellule"><Plus className="h-4 w-4 rotate-45" /></Button>
+          <Button type="button" variant="ghost" size="sm" className={btn} onClick={deleteRow} aria-label="Supprimer la ligne" title="Supprimer la ligne"><span className="text-xs font-medium">−L</span></Button>
+          <Button type="button" variant="ghost" size="sm" className={btn} onClick={deleteCol} aria-label="Supprimer la colonne" title="Supprimer la colonne"><span className="text-xs font-medium">−C</span></Button>
+          <Button type="button" variant="ghost" size="sm" className={btn} onClick={deleteTable} aria-label="Supprimer le tableau" title="Supprimer le tableau"><Trash2 className="h-4 w-4" /></Button>
+        </div>
+      )}
       {slashOpen && items.length > 0 && (
         <div
           className="absolute z-50 w-64 rounded-md border border-border bg-popover shadow-lg overflow-hidden"
