@@ -5,6 +5,9 @@ import {
   Plus, Trash2, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowDownToLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useServerFn } from "@tanstack/react-start";
+import { uploadEditorImage } from "@/lib/editor.functions";
+import { toast } from "sonner";
 
 type Props = {
   value: string;
@@ -57,6 +60,60 @@ function buildTableHTML(rows: number, cols: number): string {
   return `<table><thead>${head}</thead><tbody>${body}</tbody></table><p><br/></p>`;
 }
 
+function normalize(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+const ALLOWED_TAGS = new Set([
+  "P","BR","STRONG","B","EM","I","U","S","STRIKE","CODE","PRE","BLOCKQUOTE","HR",
+  "H1","H2","H3","H4","H5","H6","UL","OL","LI","A","IMG","TABLE","THEAD","TBODY","TR","TD","TH","SPAN","DIV",
+]);
+const ALLOWED_ATTRS: Record<string, Set<string>> = {
+  A: new Set(["href","title","target","rel"]),
+  IMG: new Set(["src","alt","title","width","height"]),
+  INPUT: new Set(["type","checked"]),
+  P: new Set(["data-todo"]),
+};
+
+function sanitizeHtml(html: string): string {
+  if (typeof document === "undefined") return "";
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const walk = (node: Element) => {
+    // Iterate a snapshot because we mutate children.
+    const children = Array.from(node.children);
+    for (const child of children) {
+      const tag = child.tagName;
+      if (!ALLOWED_TAGS.has(tag)) {
+        // Unwrap: replace with its children
+        while (child.firstChild) node.insertBefore(child.firstChild, child);
+        child.remove();
+        continue;
+      }
+      // Strip attributes
+      const allowed = ALLOWED_ATTRS[tag] ?? new Set<string>();
+      for (const attr of Array.from(child.attributes)) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith("on") || name === "style" || name === "class") {
+          child.removeAttribute(attr.name);
+          continue;
+        }
+        if (!allowed.has(name)) child.removeAttribute(attr.name);
+      }
+      // Neutralize dangerous URLs
+      const href = child.getAttribute("href");
+      if (href && /^\s*javascript:/i.test(href)) child.removeAttribute("href");
+      const src = child.getAttribute("src");
+      if (src && /^\s*javascript:/i.test(src)) child.removeAttribute("src");
+      walk(child);
+    }
+  };
+  walk(tpl.content as unknown as Element);
+  const container = document.createElement("div");
+  container.appendChild(tpl.content);
+  return container.innerHTML;
+}
+
 export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -66,6 +123,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   const [slashPos, setSlashPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const slashRangeRef = useRef<Range | null>(null);
   const [tableUI, setTableUI] = useState<{ top: number; left: number } | null>(null);
+  const upload = useServerFn(uploadEditorImage);
 
   // Only sync when the external value differs from the DOM (avoids caret jump on typing).
   useEffect(() => {
@@ -73,6 +131,18 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     if (!el) return;
     if (el.innerHTML !== value) el.innerHTML = value;
   }, [value]);
+
+  // Reposition the table toolbar on scroll/resize so it doesn't drift.
+  useEffect(() => {
+    if (!tableUI) return;
+    const handler = () => updateTableUI();
+    window.addEventListener("scroll", handler, true);
+    window.addEventListener("resize", handler);
+    return () => {
+      window.removeEventListener("scroll", handler, true);
+      window.removeEventListener("resize", handler);
+    };
+  }, [tableUI]);
 
   function exec(cmd: string, arg?: string) {
     ref.current?.focus();
@@ -104,33 +174,44 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     fileRef.current?.click();
   }
 
+  async function uploadAndInsert(file: File, trailing = "") {
+    try {
+      const dataUrl: string = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("read failed"));
+        reader.readAsDataURL(file);
+      });
+      if (!dataUrl) return;
+      const res = await upload({ data: { dataUrl, filename: file.name } });
+      insertHTML(`<p><img src="${res.url}" alt=""/></p>${trailing}`);
+    } catch (err: any) {
+      toast.error(err?.message || "Échec du téléversement de l'image");
+    }
+  }
+
   function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = String(reader.result || "");
-      if (!src) return;
-      insertHTML(`<p><img src="${src}" alt=""/></p><p><br/></p>`);
-    };
-    reader.readAsDataURL(file);
+    void uploadAndInsert(file, "<p><br/></p>");
   }
 
   function onPaste(e: React.ClipboardEvent<HTMLDivElement>) {
     const items = Array.from(e.clipboardData?.items ?? []);
     const img = items.find((i) => i.type.startsWith("image/"));
-    if (!img) return;
-    e.preventDefault();
-    const file = img.getAsFile();
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = String(reader.result || "");
-      if (!src) return;
-      insertHTML(`<p><img src="${src}" alt=""/></p>`);
-    };
-    reader.readAsDataURL(file);
+    if (img) {
+      e.preventDefault();
+      const file = img.getAsFile();
+      if (file) void uploadAndInsert(file);
+      return;
+    }
+    const html = e.clipboardData?.getData("text/html");
+    if (html) {
+      e.preventDefault();
+      const safe = sanitizeHtml(html);
+      insertHTML(safe);
+    }
   }
 
   // ---- Slash command menu ----
@@ -172,10 +253,10 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   }
 
   function filteredItems() {
-    const q = slashQuery.trim();
+    const q = normalize(slashQuery.trim());
     if (!q) return SLASH_ITEMS;
     return SLASH_ITEMS.filter((i) =>
-      i.label.toLowerCase().includes(q) || i.keywords.includes(q),
+      normalize(i.label).includes(q) || normalize(i.keywords).includes(q),
     );
   }
 
