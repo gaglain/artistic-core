@@ -1657,6 +1657,7 @@ export type Database = {
           hourly_rate: number | null
           id: string
           is_recurring: boolean
+          notion_page_id: string | null
           parent_task_id: string | null
           priority: string
           project_id: string | null
@@ -1678,6 +1679,7 @@ export type Database = {
           hourly_rate?: number | null
           id?: string
           is_recurring?: boolean
+          notion_page_id?: string | null
           parent_task_id?: string | null
           priority?: string
           project_id?: string | null
@@ -1699,6 +1701,7 @@ export type Database = {
           hourly_rate?: number | null
           id?: string
           is_recurring?: boolean
+          notion_page_id?: string | null
           parent_task_id?: string | null
           priority?: string
           project_id?: string | null

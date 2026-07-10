@@ -114,7 +114,33 @@ async function fetchAllChildren(blockId: string, depth = 0): Promise<any[]> {
   return all;
 }
 
-async function blocksToHtml(blocks: any[], depth = 0): Promise<string> {
+async function mirrorNotionImage(url: string, pageId: string): Promise<string> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return url;
+    const contentType = res.headers.get("content-type") || "image/jpeg";
+    const ext = contentType.split("/")[1]?.split(";")[0] || "jpg";
+    const buf = await res.arrayBuffer();
+    // stable hash based on url so re-imports don't duplicate
+    let hash = 0;
+    for (let i = 0; i < url.length; i++) hash = (hash * 31 + url.charCodeAt(i)) | 0;
+    const key = `notion/${pageId}/${Math.abs(hash).toString(36)}.${ext}`;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.storage
+      .from("site-assets")
+      .upload(key, buf, { contentType, upsert: true });
+    if (error && !String(error.message).includes("exists")) {
+      console.error("mirror upload failed", error);
+      return url;
+    }
+    return `/api/public/site-image/${key}`;
+  } catch (e) {
+    console.error("mirror image failed", e);
+    return url;
+  }
+}
+
+async function blocksToHtml(blocks: any[], pageId: string, depth = 0): Promise<string> {
   const parts: string[] = [];
   let listBuf: string[] = [];
   let listType: "ul" | "ol" | null = null;
@@ -133,7 +159,7 @@ async function blocksToHtml(blocks: any[], depth = 0): Promise<string> {
     let childrenHtml = "";
     if (b.has_children && depth < 3) {
       const kids = await fetchAllChildren(b.id, depth + 1);
-      childrenHtml = await blocksToHtml(kids, depth + 1);
+      childrenHtml = await blocksToHtml(kids, pageId, depth + 1);
     }
 
     if (type === "bulleted_list_item" || type === "numbered_list_item") {
@@ -201,7 +227,10 @@ async function blocksToHtml(blocks: any[], depth = 0): Promise<string> {
         break;
       case "image": {
         const url = data?.file?.url || data?.external?.url;
-        if (url) parts.push(`<p><img src="${escapeHtml(url)}" alt=""/></p>`);
+        if (url) {
+          const mirrored = await mirrorNotionImage(url, pageId);
+          parts.push(`<p><img src="${escapeHtml(mirrored)}" alt=""/></p>`);
+        }
         break;
       }
       case "bookmark":
@@ -305,7 +334,7 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
         slice.map(async (r) => {
           try {
             const blocks = await fetchAllChildren(r.pageId);
-            return await blocksToHtml(blocks);
+            return await blocksToHtml(blocks, r.pageId);
           } catch (e) {
             console.error("Notion content fetch failed", r.pageId, e);
             return "";
@@ -318,6 +347,7 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
         const source = r.url ? `<p><a href="${escapeHtml(r.url)}">Voir dans Notion</a></p>` : "";
         const html = [propHtml, body, source].filter(Boolean).join("");
         finalRows.push({
+          notion_page_id: r.pageId,
           title: r.title,
           description: html || null,
           status: r.status,
@@ -331,7 +361,7 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
 
     const { error, count } = await supabase
       .from("tasks")
-      .insert(finalRows, { count: "exact" });
+      .upsert(finalRows as any, { onConflict: "notion_page_id", count: "exact" });
     if (error) throw new Error(error.message);
     return { inserted: count ?? finalRows.length };
   });
