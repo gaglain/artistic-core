@@ -334,7 +334,7 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
         slice.map(async (r) => {
           try {
             const blocks = await fetchAllChildren(r.pageId);
-            return await blocksToHtml(blocks);
+            return await blocksToHtml(blocks, r.pageId);
           } catch (e) {
             console.error("Notion content fetch failed", r.pageId, e);
             return "";
@@ -347,6 +347,7 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
         const source = r.url ? `<p><a href="${escapeHtml(r.url)}">Voir dans Notion</a></p>` : "";
         const html = [propHtml, body, source].filter(Boolean).join("");
         finalRows.push({
+          notion_page_id: r.pageId,
           title: r.title,
           description: html || null,
           status: r.status,
@@ -360,7 +361,7 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
 
     const { error, count } = await supabase
       .from("tasks")
-      .insert(finalRows, { count: "exact" });
+      .upsert(finalRows as any, { onConflict: "notion_page_id", count: "exact" });
     if (error) throw new Error(error.message);
-    return { inserted: count ?? finalRows.length };
+    return { upserted: count ?? finalRows.length };
   });
