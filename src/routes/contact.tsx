@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { PageSections } from "@/components/page-sections";
+import { PageSections, usePageHasSections } from "@/components/page-sections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +60,7 @@ export const Route = createFileRoute("/contact")({
 function ContactPage() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const hasSections = usePageHasSections("contact");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -109,9 +110,11 @@ function ContactPage() {
       <SiteHeader />
       <PageSections page="contact" />
       <main className="container-studio py-20 max-w-2xl">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Contact</p>
-        <h1 className="font-serif text-5xl mb-4">Un projet en tête ?</h1>
-        <p className="text-muted-foreground mb-10">Décrivez-moi ce que vous préparez. Je réponds sous 48 heures ouvrées.</p>
+        {!hasSections && <>
+          <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Contact</p>
+          <h1 className="font-serif text-5xl mb-4">Un projet en tête ?</h1>
+          <p className="text-muted-foreground mb-10">Décrivez-moi ce que vous préparez. Je réponds sous 48 heures ouvrées.</p>
+        </>}
         {sent ? (
           <div className="p-8 bg-card border border-border/60 rounded-lg">
             <h2 className="font-serif text-2xl mb-2">Message reçu.</h2>

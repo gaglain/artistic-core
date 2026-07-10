@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { PageSections } from "@/components/page-sections";
+import { PageSections, usePageHasSections } from "@/components/page-sections";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Suspense } from "react";
@@ -60,11 +60,12 @@ const fallback = [
 ];
 
 function ServicesPage() {
+  const hasSections = usePageHasSections("services");
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <PageSections page="services" />
-      <main>
+      {!hasSections && <main>
         <section className="container-studio py-20">
           <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">Services</p>
           <h1 className="font-serif text-5xl md:text-6xl leading-[1.05] max-w-3xl">
@@ -111,7 +112,7 @@ function ServicesPage() {
             </div>
           </div>
         </section>
-      </main>
+      </main>}
       <SiteFooter />
     </div>
   );
