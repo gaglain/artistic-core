@@ -14,7 +14,6 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
   ]},
   { title: "Légal", links: [
     { label: "Mentions légales", href: "/legal" },
-    { label: "Espace client", href: "/auth" },
   ]},
 ];
 

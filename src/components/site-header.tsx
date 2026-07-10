@@ -52,9 +52,6 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/auth">Connexion</Link>
-          </Button>
           <Button asChild size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground">
             <Link to="/contact">Démarrer un projet</Link>
           </Button>
