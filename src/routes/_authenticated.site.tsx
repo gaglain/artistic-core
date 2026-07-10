@@ -16,6 +16,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BLOCK_LIBRARY, type Section, imageUrl } from "@/lib/site-blocks";
 import { computeSeoScore, type SeoData, type BrandData } from "@/lib/seo-content";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
 
 const sectionsQueryFor = (page: string) =>
   queryOptions({
