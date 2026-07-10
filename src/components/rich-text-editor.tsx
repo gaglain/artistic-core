@@ -144,6 +144,17 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     };
   }, [tableUI]);
 
+  // Close the slash menu when clicking outside the editor.
+  useEffect(() => {
+    if (!slashOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (!ref.current) return;
+      if (!ref.current.contains(e.target as Node)) setSlashOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [slashOpen]);
+
   function exec(cmd: string, arg?: string) {
     ref.current?.focus();
     document.execCommand(cmd, false, arg);
