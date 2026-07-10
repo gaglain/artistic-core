@@ -16,6 +16,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BLOCK_LIBRARY, type Section, imageUrl } from "@/lib/site-blocks";
 import { computeSeoScore, type SeoData, type BrandData } from "@/lib/seo-content";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
 
 const sectionsQueryFor = (page: string) =>
   queryOptions({
@@ -289,13 +290,18 @@ function PortfolioEditor({ row, onClose, onSaved }: { row: PortfolioRow; onClose
 function CoverUploader({ onUploaded }: { onUploaded: (url: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  async function handle(e: React.ChangeEvent<HTMLInputElement>) {
+  const [pending, setPending] = useState<File | null>(null);
+  function handle(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPending(file);
+  }
+  async function uploadBlob(blob: Blob, filename: string) {
     setBusy(true);
     try {
-      const key = `portfolio/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]+/g, "_")}`;
-      const { error } = await supabase.storage.from("site-assets").upload(key, file, { contentType: file.type, upsert: false });
+      const safe = filename.replace(/[^a-zA-Z0-9.\-_]+/g, "_");
+      const key = `portfolio/${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from("site-assets").upload(key, blob, { contentType: blob.type, upsert: false });
       if (error) throw error;
       onUploaded(`/api/public/site-image/${key}`);
       toast.success("Image téléversée.");
@@ -312,6 +318,13 @@ function CoverUploader({ onUploaded }: { onUploaded: (url: string) => void }) {
       <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => ref.current?.click()}>
         <Upload className="h-4 w-4 mr-1" /> {busy ? "Envoi…" : "Téléverser une image"}
       </Button>
+      <ImageCropDialog
+        file={pending}
+        open={!!pending}
+        onOpenChange={(o) => { if (!o) { setPending(null); if (ref.current) ref.current.value = ""; } }}
+        onConfirm={(blob, name) => { setPending(null); uploadBlob(blob, name); }}
+        defaultAspect={16 / 9}
+      />
     </>
   );
 }
@@ -889,13 +902,18 @@ function FieldText({ label, value, onChange, textarea = false, rows = 3 }: any) 
 function ImageUploader({ path, onChange, label = "Image" }: { path?: string; onChange: (path: string) => void; label?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  async function handle(e: React.ChangeEvent<HTMLInputElement>) {
+  const [pending, setPending] = useState<File | null>(null);
+  function handle(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPending(file);
+  }
+  async function uploadBlob(blob: Blob, filename: string) {
     setBusy(true);
     try {
-      const key = `home/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]+/g, "_")}`;
-      const { error } = await supabase.storage.from("site-assets").upload(key, file, { contentType: file.type, upsert: false });
+      const safe = filename.replace(/[^a-zA-Z0-9.\-_]+/g, "_");
+      const key = `home/${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from("site-assets").upload(key, blob, { contentType: blob.type, upsert: false });
       if (error) throw error;
       onChange(key);
       toast.success("Image téléversée.");
@@ -930,6 +948,12 @@ function ImageUploader({ path, onChange, label = "Image" }: { path?: string; onC
           <Upload className="h-4 w-4 mr-1" /> {busy ? "Envoi…" : path ? "Remplacer" : "Téléverser"}
         </Button>
       </div>
+      <ImageCropDialog
+        file={pending}
+        open={!!pending}
+        onOpenChange={(o) => { if (!o) { setPending(null); if (ref.current) ref.current.value = ""; } }}
+        onConfirm={(blob, name) => { setPending(null); uploadBlob(blob, name); }}
+      />
     </div>
   );
 }
