@@ -5,6 +5,9 @@ import {
   Plus, Trash2, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, ArrowDownToLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useServerFn } from "@tanstack/react-start";
+import { uploadEditorImage } from "@/lib/editor.functions";
+import { toast } from "sonner";
 
 type Props = {
   value: string;
@@ -66,6 +69,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   const [slashPos, setSlashPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const slashRangeRef = useRef<Range | null>(null);
   const [tableUI, setTableUI] = useState<{ top: number; left: number } | null>(null);
+  const upload = useServerFn(uploadEditorImage);
 
   // Only sync when the external value differs from the DOM (avoids caret jump on typing).
   useEffect(() => {
@@ -73,6 +77,18 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     if (!el) return;
     if (el.innerHTML !== value) el.innerHTML = value;
   }, [value]);
+
+  // Reposition the table toolbar on scroll/resize so it doesn't drift.
+  useEffect(() => {
+    if (!tableUI) return;
+    const handler = () => updateTableUI();
+    window.addEventListener("scroll", handler, true);
+    window.addEventListener("resize", handler);
+    return () => {
+      window.removeEventListener("scroll", handler, true);
+      window.removeEventListener("resize", handler);
+    };
+  }, [tableUI]);
 
   function exec(cmd: string, arg?: string) {
     ref.current?.focus();
@@ -104,33 +120,44 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     fileRef.current?.click();
   }
 
+  async function uploadAndInsert(file: File, trailing = "") {
+    try {
+      const dataUrl: string = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("read failed"));
+        reader.readAsDataURL(file);
+      });
+      if (!dataUrl) return;
+      const res = await upload({ data: { dataUrl, filename: file.name } });
+      insertHTML(`<p><img src="${res.url}" alt=""/></p>${trailing}`);
+    } catch (err: any) {
+      toast.error(err?.message || "Échec du téléversement de l'image");
+    }
+  }
+
   function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = String(reader.result || "");
-      if (!src) return;
-      insertHTML(`<p><img src="${src}" alt=""/></p><p><br/></p>`);
-    };
-    reader.readAsDataURL(file);
+    void uploadAndInsert(file, "<p><br/></p>");
   }
 
   function onPaste(e: React.ClipboardEvent<HTMLDivElement>) {
     const items = Array.from(e.clipboardData?.items ?? []);
     const img = items.find((i) => i.type.startsWith("image/"));
-    if (!img) return;
-    e.preventDefault();
-    const file = img.getAsFile();
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = String(reader.result || "");
-      if (!src) return;
-      insertHTML(`<p><img src="${src}" alt=""/></p>`);
-    };
-    reader.readAsDataURL(file);
+    if (img) {
+      e.preventDefault();
+      const file = img.getAsFile();
+      if (file) void uploadAndInsert(file);
+      return;
+    }
+    const html = e.clipboardData?.getData("text/html");
+    if (html) {
+      e.preventDefault();
+      const safe = sanitizeHtml(html);
+      insertHTML(safe);
+    }
   }
 
   // ---- Slash command menu ----
@@ -172,10 +199,10 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   }
 
   function filteredItems() {
-    const q = slashQuery.trim();
+    const q = normalize(slashQuery.trim());
     if (!q) return SLASH_ITEMS;
     return SLASH_ITEMS.filter((i) =>
-      i.label.toLowerCase().includes(q) || i.keywords.includes(q),
+      normalize(i.label).includes(q) || normalize(i.keywords).includes(q),
     );
   }
 
