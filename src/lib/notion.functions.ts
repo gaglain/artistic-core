@@ -363,5 +363,5 @@ export const importNotionDatabase = createServerFn({ method: "POST" })
       .from("tasks")
       .upsert(finalRows as any, { onConflict: "notion_page_id", count: "exact" });
     if (error) throw new Error(error.message);
-    return { upserted: count ?? finalRows.length };
+    return { inserted: count ?? finalRows.length };
   });
