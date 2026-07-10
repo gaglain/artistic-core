@@ -225,6 +225,28 @@ async function blocksToHtml(blocks: any[], pageId: string, depth = 0): Promise<s
       case "toggle":
         parts.push(`<p>${rt}</p>${childrenHtml}`);
         break;
+      case "column_list":
+      case "column":
+      case "synced_block":
+        if (childrenHtml) parts.push(childrenHtml);
+        break;
+      case "video":
+      case "file":
+      case "pdf":
+      case "audio":
+      case "embed": {
+        const url = data?.file?.url || data?.external?.url || data?.url;
+        if (url) {
+          const label = type === "video" ? "Vidéo" : type === "audio" ? "Audio" : type === "pdf" ? "PDF" : type === "embed" ? "Contenu intégré" : "Fichier";
+          parts.push(`<p><a href="${escapeHtml(url)}">${label} : ${escapeHtml(url)}</a></p>`);
+        }
+        break;
+      }
+      case "equation": {
+        const expr = data?.expression;
+        if (expr) parts.push(`<pre><code>${escapeHtml(expr)}</code></pre>`);
+        break;
+      }
       case "image": {
         const url = data?.file?.url || data?.external?.url;
         if (url) {
