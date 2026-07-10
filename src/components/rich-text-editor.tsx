@@ -60,6 +60,60 @@ function buildTableHTML(rows: number, cols: number): string {
   return `<table><thead>${head}</thead><tbody>${body}</tbody></table><p><br/></p>`;
 }
 
+function normalize(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+const ALLOWED_TAGS = new Set([
+  "P","BR","STRONG","B","EM","I","U","S","STRIKE","CODE","PRE","BLOCKQUOTE","HR",
+  "H1","H2","H3","H4","H5","H6","UL","OL","LI","A","IMG","TABLE","THEAD","TBODY","TR","TD","TH","SPAN","DIV",
+]);
+const ALLOWED_ATTRS: Record<string, Set<string>> = {
+  A: new Set(["href","title","target","rel"]),
+  IMG: new Set(["src","alt","title","width","height"]),
+  INPUT: new Set(["type","checked"]),
+  P: new Set(["data-todo"]),
+};
+
+function sanitizeHtml(html: string): string {
+  if (typeof document === "undefined") return "";
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const walk = (node: Element) => {
+    // Iterate a snapshot because we mutate children.
+    const children = Array.from(node.children);
+    for (const child of children) {
+      const tag = child.tagName;
+      if (!ALLOWED_TAGS.has(tag)) {
+        // Unwrap: replace with its children
+        while (child.firstChild) node.insertBefore(child.firstChild, child);
+        child.remove();
+        continue;
+      }
+      // Strip attributes
+      const allowed = ALLOWED_ATTRS[tag] ?? new Set<string>();
+      for (const attr of Array.from(child.attributes)) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith("on") || name === "style" || name === "class") {
+          child.removeAttribute(attr.name);
+          continue;
+        }
+        if (!allowed.has(name)) child.removeAttribute(attr.name);
+      }
+      // Neutralize dangerous URLs
+      const href = child.getAttribute("href");
+      if (href && /^\s*javascript:/i.test(href)) child.removeAttribute("href");
+      const src = child.getAttribute("src");
+      if (src && /^\s*javascript:/i.test(src)) child.removeAttribute("src");
+      walk(child);
+    }
+  };
+  walk(tpl.content as unknown as Element);
+  const container = document.createElement("div");
+  container.appendChild(tpl.content);
+  return container.innerHTML;
+}
+
 export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
