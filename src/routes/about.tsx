@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { PageSections } from "@/components/page-sections";
+import { PageSections, usePageHasSections } from "@/components/page-sections";
 import { pageSeoQueryOptions, buildSeoMeta, globalBrandQueryOptions, globalSeoQueryOptions, webPageJsonLd, type SeoData, type BrandData } from "@/lib/seo-content";
 
 export const Route = createFileRoute("/about")({
@@ -41,11 +41,12 @@ export const Route = createFileRoute("/about")({
 });
 
 function AboutPage() {
+  const hasSections = usePageHasSections("about");
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <PageSections page="about" />
-      <main>
+      {!hasSections && <main>
         <section className="container-studio py-20">
           <p className="text-xs uppercase tracking-[0.2em] text-accent mb-4">À propos</p>
           <h1 className="font-serif text-5xl md:text-6xl leading-[1.05] max-w-3xl">
@@ -118,7 +119,7 @@ function AboutPage() {
             <footer className="mt-6 text-sm uppercase tracking-[0.2em] text-muted-foreground">— Le studio</footer>
           </blockquote>
         </section>
-      </main>
+      </main>}
       <SiteFooter />
     </div>
   );
