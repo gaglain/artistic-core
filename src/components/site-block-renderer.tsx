@@ -3,6 +3,20 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { imageUrl, type Section } from "@/lib/site-blocks";
 
+function RichText({ html, className }: { html?: string; className?: string }) {
+  if (!html) return null;
+  const isHtml = /<[a-z][\s\S]*>/i.test(html);
+  if (isHtml) {
+    return (
+      <div
+        className={`rich-content ${className ?? ""}`}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  }
+  return <div className={`whitespace-pre-wrap ${className ?? ""}`}>{html}</div>;
+}
+
 export function SiteBlocks({ sections }: { sections: Section[] }) {
   return (
     <>
@@ -23,7 +37,7 @@ function BlockRenderer({ section }: { section: Section }) {
             <div className={d.align === "center" ? "text-center mx-auto max-w-3xl" : ""}>
               {d.eyebrow && <p className="text-xs uppercase tracking-[0.2em] text-accent mb-6">{d.eyebrow}</p>}
               {d.title && <h1 className="font-serif text-5xl md:text-6xl leading-[1.05]">{d.title}</h1>}
-              {d.subtitle && <p className="mt-6 text-lg text-muted-foreground max-w-2xl">{d.subtitle}</p>}
+              {d.subtitle && <RichText html={d.subtitle} className="mt-6 text-lg text-muted-foreground max-w-2xl" />}
               <div className="mt-8 flex flex-wrap gap-3">
                 {d.cta_primary_label && (
                   <Button asChild size="lg" className="bg-accent hover:bg-accent/90 text-accent-foreground">
@@ -52,7 +66,7 @@ function BlockRenderer({ section }: { section: Section }) {
         <section className={`${bg}`}>
           <div className={`container-studio py-16 ${d.align === "center" ? "text-center max-w-3xl mx-auto" : "max-w-3xl"}`}>
             {d.title && <h2 className="font-serif text-3xl md:text-4xl mb-4">{d.title}</h2>}
-            {d.body && <div className="text-muted-foreground whitespace-pre-wrap">{d.body}</div>}
+            {d.body && <RichText html={d.body} className="text-muted-foreground" />}
           </div>
         </section>
       );
@@ -81,7 +95,7 @@ function BlockRenderer({ section }: { section: Section }) {
                 <div key={i} className="p-6 bg-card border border-border/60 rounded-lg">
                   {it.image_path && <img src={imageUrl(it.image_path)} alt="" className="h-10 w-10 mb-4 object-contain" />}
                   <h3 className="font-serif text-xl mb-2">{it.title}</h3>
-                  <p className="text-sm text-muted-foreground">{it.body}</p>
+                  <RichText html={it.body} className="text-sm text-muted-foreground" />
                 </div>
               ))}
             </div>
