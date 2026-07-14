@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { BLOCK_LIBRARY, type Section, imageUrl } from "@/lib/site-blocks";
 import { computeSeoScore, type SeoData, type BrandData } from "@/lib/seo-content";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
+import { RichTextEditor } from "@/components/rich-text-editor";
 
 async function urlToFile(url: string, fallbackName = "image"): Promise<File> {
   const res = await fetch(url, { cache: "no-store" });
