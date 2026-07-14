@@ -11,12 +11,21 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Trash2, ChevronUp, ChevronDown, Pencil, Eye, EyeOff, Upload, ExternalLink, Save } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, Pencil, Eye, EyeOff, Upload, ExternalLink, Save, Crop } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BLOCK_LIBRARY, type Section, imageUrl } from "@/lib/site-blocks";
 import { computeSeoScore, type SeoData, type BrandData } from "@/lib/seo-content";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
+
+async function urlToFile(url: string, fallbackName = "image"): Promise<File> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error("Impossible de charger l'image");
+  const blob = await res.blob();
+  const ext = (blob.type.split("/")[1] || "jpg").split(";")[0];
+  const name = (url.split("/").pop() || `${fallbackName}.${ext}`).split("?")[0];
+  return new File([blob], name.includes(".") ? name : `${name}.${ext}`, { type: blob.type || "image/jpeg" });
+}
 
 const sectionsQueryFor = (page: string) =>
   queryOptions({
