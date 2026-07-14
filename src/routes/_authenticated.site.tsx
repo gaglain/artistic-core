@@ -1015,7 +1015,7 @@ function HeroFields({ data, setData }: any) {
     <div className="space-y-3">
       <FieldText label="Sur-titre" value={data.eyebrow} onChange={set("eyebrow")} />
       <FieldText label="Titre" value={data.title} onChange={set("title")} textarea rows={2} />
-      <FieldText label="Sous-titre" value={data.subtitle} onChange={set("subtitle")} textarea rows={3} />
+      <FieldRich label="Sous-titre" value={data.subtitle} onChange={set("subtitle")} minHeight={140} />
       <ImageUploader path={data.image_path} onChange={set("image_path")} label="Image du hero (optionnel)" />
       <div className="grid grid-cols-2 gap-3">
         <FieldText label="CTA primaire — texte" value={data.cta_primary_label} onChange={set("cta_primary_label")} />
@@ -1039,7 +1039,7 @@ function TextFields({ data, setData }: any) {
   return (
     <div className="space-y-3">
       <FieldText label="Titre" value={data.title} onChange={set("title")} />
-      <FieldText label="Texte" value={data.body} onChange={set("body")} textarea rows={6} />
+      <FieldRich label="Texte" value={data.body} onChange={set("body")} minHeight={240} />
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label>Alignement</Label>
@@ -1099,7 +1099,7 @@ function FeaturesFields({ data, setData }: any) {
               <Button size="sm" variant="ghost" onClick={() => removeItem(i)}><Trash2 className="h-3.5 w-3.5" /></Button>
             </div>
             <FieldText label="Titre" value={it.title} onChange={(v: any) => updateItem(i, { title: v })} />
-            <FieldText label="Description" value={it.body} onChange={(v: any) => updateItem(i, { body: v })} textarea rows={2} />
+            <FieldRich label="Description" value={it.body} onChange={(v: any) => updateItem(i, { body: v })} minHeight={140} />
             <ImageUploader path={it.image_path} onChange={(v: string) => updateItem(i, { image_path: v })} label="Icône (optionnel)" />
           </div>
         ))}
