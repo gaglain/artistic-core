@@ -2,11 +2,15 @@
   "name": "Studio OS",
   "short_name": "Studio OS",
   "description": "Direction créative, CRM & production.",
-  "start_url": "/",
+  "start_url": "/auth",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#000000",
   "icons": [
     { "src": "/favicon.ico", "sizes": "any", "type": "image/x-icon" }
+  ],
+  "shortcuts": [
+    { "name": "Connexion studio", "short_name": "Connexion", "url": "/auth", "description": "Accès espace membre" },
+    { "name": "Dashboard", "short_name": "Dashboard", "url": "/dashboard" }
   ]
 }
