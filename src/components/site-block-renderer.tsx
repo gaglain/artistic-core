@@ -9,7 +9,7 @@ function RichText({ html, className }: { html?: string; className?: string }) {
   if (isHtml) {
     return (
       <div
-        className={`prose prose-neutral dark:prose-invert max-w-none ${className ?? ""}`}
+        className={`rich-content ${className ?? ""}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
     );
