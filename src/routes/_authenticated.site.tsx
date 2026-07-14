@@ -933,6 +933,15 @@ function ImageUploader({ path, onChange, label = "Image" }: { path?: string; onC
     if (!file) return;
     setPending(file);
   }
+  async function recrop() {
+    if (!path) return;
+    try {
+      const f = await urlToFile(imageUrl(path), "image");
+      setPending(f);
+    } catch (e: any) {
+      toast.error(e.message ?? "Erreur");
+    }
+  }
   async function uploadBlob(blob: Blob, filename: string) {
     setBusy(true);
     try {
@@ -972,6 +981,11 @@ function ImageUploader({ path, onChange, label = "Image" }: { path?: string; onC
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => ref.current?.click()}>
           <Upload className="h-4 w-4 mr-1" /> {busy ? "Envoi…" : path ? "Remplacer" : "Téléverser"}
         </Button>
+        {path && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={recrop} title="Recadrer l'image actuelle">
+            <Crop className="h-4 w-4 mr-1" /> Recadrer
+          </Button>
+        )}
       </div>
       <ImageCropDialog
         file={pending}
