@@ -3,6 +3,20 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { imageUrl, type Section } from "@/lib/site-blocks";
 
+function RichText({ html, className }: { html?: string; className?: string }) {
+  if (!html) return null;
+  const isHtml = /<[a-z][\s\S]*>/i.test(html);
+  if (isHtml) {
+    return (
+      <div
+        className={`prose prose-neutral dark:prose-invert max-w-none ${className ?? ""}`}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  }
+  return <div className={`whitespace-pre-wrap ${className ?? ""}`}>{html}</div>;
+}
+
 export function SiteBlocks({ sections }: { sections: Section[] }) {
   return (
     <>
