@@ -33,13 +33,13 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated.crm'
 import { Route as AuthenticatedContentRouteImport } from './routes/_authenticated.content'
 import { Route as ApiPublicNotifyNewLeadRouteImport } from './routes/api/public/notify-new-lead'
+import { Route as ApiPublicFirebaseConfigDotjsonRouteImport } from './routes/api/public/firebase-config[.]json'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated.clients.$id'
 import { Route as ApiPublicSiteImageSplatRouteImport } from './routes/api/public/site-image.$'
 import { Route as ApiPublicHooksInvoiceRemindersRouteImport } from './routes/api/public/hooks/invoice-reminders'
 import { Route as ApiPublicHooksInboxPollRouteImport } from './routes/api/public/hooks/inbox-poll'
 import { Route as ApiPublicHooksInboxIngestRouteImport } from './routes/api/public/hooks/inbox-ingest'
 import { Route as ApiPublicHooksGcalSyncRouteImport } from './routes/api/public/hooks/gcal-sync'
-import { Route as ApiPublicFirebaseConfigJsonRouteImport } from './routes/api/public/firebase-config.json'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
@@ -161,6 +161,12 @@ const ApiPublicNotifyNewLeadRoute = ApiPublicNotifyNewLeadRouteImport.update({
   path: '/api/public/notify-new-lead',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicFirebaseConfigDotjsonRoute =
+  ApiPublicFirebaseConfigDotjsonRouteImport.update({
+    id: '/api/public/firebase-config.json',
+    path: '/api/public/firebase-config.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
   id: '/clients/$id',
   path: '/clients/$id',
@@ -193,12 +199,6 @@ const ApiPublicHooksGcalSyncRoute = ApiPublicHooksGcalSyncRouteImport.update({
   path: '/api/public/hooks/gcal-sync',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicFirebaseConfigJsonRoute =
-  ApiPublicFirebaseConfigJsonRouteImport.update({
-    id: '/api/public/firebase-config/json',
-    path: '/api/public/firebase-config/json',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -224,8 +224,8 @@ export interface FileRoutesByFullPath {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/firebase-config.json': typeof ApiPublicFirebaseConfigDotjsonRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
-  '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/hooks/gcal-sync': typeof ApiPublicHooksGcalSyncRoute
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
@@ -256,8 +256,8 @@ export interface FileRoutesByTo {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/firebase-config.json': typeof ApiPublicFirebaseConfigDotjsonRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
-  '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/hooks/gcal-sync': typeof ApiPublicHooksGcalSyncRoute
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
@@ -290,8 +290,8 @@ export interface FileRoutesById {
   '/portal/$clientId': typeof PortalClientIdRoute
   '/portfolio/$slug': typeof PortfolioSlugRoute
   '/_authenticated/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/api/public/firebase-config.json': typeof ApiPublicFirebaseConfigDotjsonRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
-  '/api/public/firebase-config/json': typeof ApiPublicFirebaseConfigJsonRoute
   '/api/public/hooks/gcal-sync': typeof ApiPublicHooksGcalSyncRoute
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
@@ -324,8 +324,8 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/clients/$id'
+    | '/api/public/firebase-config.json'
     | '/api/public/notify-new-lead'
-    | '/api/public/firebase-config/json'
     | '/api/public/hooks/gcal-sync'
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
@@ -356,8 +356,8 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/clients/$id'
+    | '/api/public/firebase-config.json'
     | '/api/public/notify-new-lead'
-    | '/api/public/firebase-config/json'
     | '/api/public/hooks/gcal-sync'
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
@@ -389,8 +389,8 @@ export interface FileRouteTypes {
     | '/portal/$clientId'
     | '/portfolio/$slug'
     | '/_authenticated/clients/$id'
+    | '/api/public/firebase-config.json'
     | '/api/public/notify-new-lead'
-    | '/api/public/firebase-config/json'
     | '/api/public/hooks/gcal-sync'
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
@@ -409,8 +409,8 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   PortalClientIdRoute: typeof PortalClientIdRoute
+  ApiPublicFirebaseConfigDotjsonRoute: typeof ApiPublicFirebaseConfigDotjsonRoute
   ApiPublicNotifyNewLeadRoute: typeof ApiPublicNotifyNewLeadRoute
-  ApiPublicFirebaseConfigJsonRoute: typeof ApiPublicFirebaseConfigJsonRoute
   ApiPublicHooksGcalSyncRoute: typeof ApiPublicHooksGcalSyncRoute
   ApiPublicHooksInboxIngestRoute: typeof ApiPublicHooksInboxIngestRoute
   ApiPublicHooksInboxPollRoute: typeof ApiPublicHooksInboxPollRoute
@@ -588,6 +588,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicNotifyNewLeadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/firebase-config.json': {
+      id: '/api/public/firebase-config.json'
+      path: '/api/public/firebase-config.json'
+      fullPath: '/api/public/firebase-config.json'
+      preLoaderRoute: typeof ApiPublicFirebaseConfigDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/clients/$id': {
       id: '/_authenticated/clients/$id'
       path: '/clients/$id'
@@ -628,13 +635,6 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/gcal-sync'
       fullPath: '/api/public/hooks/gcal-sync'
       preLoaderRoute: typeof ApiPublicHooksGcalSyncRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/firebase-config/json': {
-      id: '/api/public/firebase-config/json'
-      path: '/api/public/firebase-config/json'
-      fullPath: '/api/public/firebase-config/json'
-      preLoaderRoute: typeof ApiPublicFirebaseConfigJsonRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -699,8 +699,8 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   PortalClientIdRoute: PortalClientIdRoute,
+  ApiPublicFirebaseConfigDotjsonRoute: ApiPublicFirebaseConfigDotjsonRoute,
   ApiPublicNotifyNewLeadRoute: ApiPublicNotifyNewLeadRoute,
-  ApiPublicFirebaseConfigJsonRoute: ApiPublicFirebaseConfigJsonRoute,
   ApiPublicHooksGcalSyncRoute: ApiPublicHooksGcalSyncRoute,
   ApiPublicHooksInboxIngestRoute: ApiPublicHooksInboxIngestRoute,
   ApiPublicHooksInboxPollRoute: ApiPublicHooksInboxPollRoute,
