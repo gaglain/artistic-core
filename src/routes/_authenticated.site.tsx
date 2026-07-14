@@ -11,12 +11,21 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Trash2, ChevronUp, ChevronDown, Pencil, Eye, EyeOff, Upload, ExternalLink, Save } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, Pencil, Eye, EyeOff, Upload, ExternalLink, Save, Crop } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BLOCK_LIBRARY, type Section, imageUrl } from "@/lib/site-blocks";
 import { computeSeoScore, type SeoData, type BrandData } from "@/lib/seo-content";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
+
+async function urlToFile(url: string, fallbackName = "image"): Promise<File> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error("Impossible de charger l'image");
+  const blob = await res.blob();
+  const ext = (blob.type.split("/")[1] || "jpg").split(";")[0];
+  const name = (url.split("/").pop() || `${fallbackName}.${ext}`).split("?")[0];
+  return new File([blob], name.includes(".") ? name : `${name}.${ext}`, { type: blob.type || "image/jpeg" });
+}
 
 const sectionsQueryFor = (page: string) =>
   queryOptions({
@@ -268,7 +277,7 @@ function PortfolioEditor({ row, onClose, onSaved }: { row: PortfolioRow; onClose
             )}
             <div className="flex-1 space-y-2">
               <Input placeholder="URL de l'image (https://…)" value={data.cover_url ?? ""} onChange={(e) => set("cover_url")(e.target.value)} />
-              <CoverUploader onUploaded={(url) => set("cover_url")(url)} />
+              <CoverUploader currentUrl={data.cover_url ?? ""} onUploaded={(url) => set("cover_url")(url)} />
             </div>
           </div>
         </div>
@@ -287,7 +296,7 @@ function PortfolioEditor({ row, onClose, onSaved }: { row: PortfolioRow; onClose
   );
 }
 
-function CoverUploader({ onUploaded }: { onUploaded: (url: string) => void }) {
+function CoverUploader({ onUploaded, currentUrl }: { onUploaded: (url: string) => void; currentUrl?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<File | null>(null);
@@ -295,6 +304,15 @@ function CoverUploader({ onUploaded }: { onUploaded: (url: string) => void }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setPending(file);
+  }
+  async function recrop() {
+    if (!currentUrl) return;
+    try {
+      const f = await urlToFile(currentUrl, "cover");
+      setPending(f);
+    } catch (e: any) {
+      toast.error(e.message ?? "Erreur");
+    }
   }
   async function uploadBlob(blob: Blob, filename: string) {
     setBusy(true);
@@ -315,9 +333,16 @@ function CoverUploader({ onUploaded }: { onUploaded: (url: string) => void }) {
   return (
     <>
       <input ref={ref} type="file" accept="image/*" onChange={handle} className="hidden" />
-      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => ref.current?.click()}>
-        <Upload className="h-4 w-4 mr-1" /> {busy ? "Envoi…" : "Téléverser une image"}
-      </Button>
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => ref.current?.click()}>
+          <Upload className="h-4 w-4 mr-1" /> {busy ? "Envoi…" : "Téléverser une image"}
+        </Button>
+        {currentUrl && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={recrop}>
+            <Crop className="h-4 w-4 mr-1" /> Recadrer
+          </Button>
+        )}
+      </div>
       <ImageCropDialog
         file={pending}
         open={!!pending}
@@ -908,6 +933,17 @@ function ImageUploader({ path, onChange, label = "Image" }: { path?: string; onC
     if (!file) return;
     setPending(file);
   }
+  async function recrop() {
+    if (!path) return;
+    try {
+      const url = imageUrl(path);
+      if (!url) return;
+      const f = await urlToFile(url, "image");
+      setPending(f);
+    } catch (e: any) {
+      toast.error(e.message ?? "Erreur");
+    }
+  }
   async function uploadBlob(blob: Blob, filename: string) {
     setBusy(true);
     try {
@@ -947,6 +983,11 @@ function ImageUploader({ path, onChange, label = "Image" }: { path?: string; onC
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => ref.current?.click()}>
           <Upload className="h-4 w-4 mr-1" /> {busy ? "Envoi…" : path ? "Remplacer" : "Téléverser"}
         </Button>
+        {path && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={recrop} title="Recadrer l'image actuelle">
+            <Crop className="h-4 w-4 mr-1" /> Recadrer
+          </Button>
+        )}
       </div>
       <ImageCropDialog
         file={pending}
