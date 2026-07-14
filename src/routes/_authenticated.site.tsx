@@ -925,6 +925,15 @@ function FieldText({ label, value, onChange, textarea = false, rows = 3 }: any) 
   );
 }
 
+function FieldRich({ label, value, onChange, minHeight = 180 }: { label: string; value?: string; onChange: (html: string) => void; minHeight?: number }) {
+  return (
+    <div>
+      <Label>{label}</Label>
+      <RichTextEditor value={value ?? ""} onChange={onChange} minHeight={minHeight} />
+    </div>
+  );
+}
+
 function ImageUploader({ path, onChange, label = "Image" }: { path?: string; onChange: (path: string) => void; label?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
