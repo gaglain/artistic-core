@@ -936,7 +936,7 @@ function ImageUploader({ path, onChange, label = "Image" }: { path?: string; onC
   async function recrop() {
     if (!path) return;
     try {
-      const f = await urlToFile(imageUrl(path), "image");
+      const f = await urlToFile(imageUrl(path!), "image");
       setPending(f);
     } catch (e: any) {
       toast.error(e.message ?? "Erreur");
