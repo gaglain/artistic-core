@@ -2,7 +2,7 @@
   "name": "Studio OS",
   "short_name": "Studio OS",
   "description": "Direction créative, CRM & production.",
-  "start_url": "/",
+  "start_url": "/auth",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#000000",
