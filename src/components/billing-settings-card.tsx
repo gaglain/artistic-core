@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { RichTextEditor } from "@/components/rich-text-editor";
 
 type Row = Record<string, any>;
 
@@ -126,28 +127,28 @@ export function BillingSettingsCard() {
               <Field label="Délai de paiement par défaut (jours)"><Input type="number" value={row.default_payment_terms_days ?? 30} onChange={(e) => upd("default_payment_terms_days", Number(e.target.value))} /></Field>
             </div>
             <Field label="Mention pénalités de retard (obligatoire art. L441-10)">
-              <Textarea value={row.late_payment_notice ?? ""} onChange={(v) => upd("late_payment_notice", v)} rows={4} />
+              <RichTextEditor value={row.late_payment_notice ?? ""} onChange={(v) => upd("late_payment_notice", v)} minHeight={140} />
             </Field>
           </TabsContent>
 
           <TabsContent value="quote" className="space-y-4 mt-4">
             <Field label="Conditions générales de vente — Devis (imprimées sur chaque devis)">
-              <Textarea value={row.quote_terms ?? ""} onChange={(v) => upd("quote_terms", v)} rows={10} />
+              <RichTextEditor value={row.quote_terms ?? ""} onChange={(v) => upd("quote_terms", v)} minHeight={280} />
             </Field>
           </TabsContent>
 
           <TabsContent value="invoice" className="space-y-4 mt-4">
             <Field label="Conditions générales de vente — Facture (imprimées sur chaque facture)">
-              <Textarea value={row.invoice_terms ?? ""} onChange={(v) => upd("invoice_terms", v)} rows={10} />
+              <RichTextEditor value={row.invoice_terms ?? ""} onChange={(v) => upd("invoice_terms", v)} minHeight={280} />
             </Field>
           </TabsContent>
 
           <TabsContent value="mentions" className="space-y-4 mt-4">
             <Field label="Mentions légales (régime fiscal, assurance RC pro, médiation…)">
-              <Textarea value={row.legal_mentions ?? ""} onChange={(v) => upd("legal_mentions", v)} rows={8} />
+              <RichTextEditor value={row.legal_mentions ?? ""} onChange={(v) => upd("legal_mentions", v)} minHeight={220} />
             </Field>
             <Field label="Pied de page personnalisé (optionnel)">
-              <Textarea value={row.footer_notes ?? ""} onChange={(v) => upd("footer_notes", v)} rows={3} />
+              <RichTextEditor value={row.footer_notes ?? ""} onChange={(v) => upd("footer_notes", v)} minHeight={120} />
             </Field>
           </TabsContent>
         </Tabs>
