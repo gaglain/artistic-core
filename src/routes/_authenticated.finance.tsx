@@ -137,18 +137,22 @@ function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string 
       </tr>`,
     )
     .join("");
-  const notes = inv.notes ? `<div class="notes"><h3>Notes</h3><p>${escapeHtml(inv.notes).replace(/\n/g, "<br/>")}</p></div>` : "";
+  const renderRich = (v?: string | null) => {
+    if (!v) return "";
+    return /<[a-z][\s\S]*>/i.test(v) ? v : `<p>${escapeHtml(v).replace(/\n/g, "<br/>")}</p>`;
+  };
+  const notes = inv.notes ? `<div class="notes"><h3>Notes</h3>${renderRich(inv.notes)}</div>` : "";
   const termsText = inv.kind === "quote" ? s.quote_terms : s.invoice_terms;
   const termsBlock = termsText
-    ? `<div class="notes"><h3>Conditions générales de vente</h3><p>${escapeHtml(termsText).replace(/\n/g, "<br/>")}</p></div>`
+    ? `<div class="notes"><h3>Conditions générales de vente</h3>${renderRich(termsText)}</div>`
     : "";
   const lateBlock = s.late_payment_notice
-    ? `<div class="notes"><h3>Pénalités de retard</h3><p>${escapeHtml(s.late_payment_notice).replace(/\n/g, "<br/>")}</p></div>`
+    ? `<div class="notes"><h3>Pénalités de retard</h3>${renderRich(s.late_payment_notice)}</div>`
     : "";
   const legalMentionsBlock = s.legal_mentions
-    ? `<div class="notes"><h3>Mentions légales</h3><p>${escapeHtml(s.legal_mentions).replace(/\n/g, "<br/>")}</p></div>`
+    ? `<div class="notes"><h3>Mentions légales</h3>${renderRich(s.legal_mentions)}</div>`
     : "";
-  const footerNotes = s.footer_notes ? escapeHtml(s.footer_notes) : "";
+  const footerNotes = s.footer_notes ? renderRich(s.footer_notes) : "";
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"/>
 <title>${label} ${escapeHtml(inv.number ?? "")}</title>
 <style>
