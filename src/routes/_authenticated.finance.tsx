@@ -532,7 +532,21 @@ function InvoicesTab() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="outline" onClick={exportCsv}><Download className="h-4 w-4 mr-1" /> Export Indy (CSV)</Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="outline"><Download className="h-4 w-4 mr-1" /> Export Indy</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel>Exports pour Indy</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={exportClientsIndy}>
+              Clients (CSV import Indy)
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={exportInvoicesCsv}>
+              Recettes / factures (CSV)
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button size="sm" variant="outline" onClick={() => setCreating("quote")}><Plus className="h-4 w-4 mr-1" /> Devis</Button>
         <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground" onClick={() => setCreating("invoice")}><Plus className="h-4 w-4 mr-1" /> Facture</Button>
       </div>
