@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, Download, Trash2, FileText, ArrowRightCircle, Printer } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -404,18 +405,108 @@ function InvoicesTab() {
     }
   }
 
-  function exportCsv() {
-    const header = "number,kind,client,status,issue_date,due_date,total,currency\n";
-    const rows = data.map((i: any) =>
-      [i.number, i.kind, i.client?.name ?? "", i.status, i.issue_date, i.due_date ?? "", i.total, i.currency].join(","),
-    ).join("\n");
-    const blob = new Blob([header + rows], { type: "text/csv" });
+  function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]) {
+    const esc = (v: any) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    // Prepend BOM so Excel opens UTF-8 correctly
+    const csv = "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `factures-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  // Export "Recettes" — récapitulatif des factures pour saisie/livre de recettes Indy.
+  function exportInvoicesCsv() {
+    const header = [
+      "Date d'émission", "Date d'échéance", "Date de paiement",
+      "Numéro", "Type", "Client",
+      "Montant HT", "Taux TVA", "Montant TVA", "Montant TTC",
+      "Devise", "Statut", "Notes",
+    ];
+    const kindLabel: Record<string, string> = { quote: "Devis", deposit: "Acompte", invoice: "Facture", credit_note: "Avoir" };
+    const paidOnly = data.filter((i: any) => i.kind !== "quote");
+    const rows = paidOnly.map((i: any) => [
+      i.issue_date ?? "",
+      i.due_date ?? "",
+      i.paid_at ? String(i.paid_at).slice(0, 10) : "",
+      i.number ?? "",
+      kindLabel[i.kind] ?? i.kind,
+      i.client?.name ?? "",
+      Number(i.subtotal ?? 0).toFixed(2),
+      Number(i.tax_rate ?? 0).toFixed(2),
+      Number(i.tax_amount ?? 0).toFixed(2),
+      Number(i.total ?? 0).toFixed(2),
+      i.currency ?? "EUR",
+      STATUS_LABEL[i.status] ?? i.status,
+      (i.notes ?? "").toString().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+    ]);
+    downloadCsv(`recettes-indy-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+    toast.success("Export recettes prêt — à joindre à votre saisie Indy.");
+  }
+
+  // Export "Clients" — format exact attendu par l'import CSV clients d'Indy.
+  async function exportClientsIndy() {
+    const { data: all, error } = await supabase
+      .from("clients")
+      .select("name, legal_name, siret, vat_number, primary_contact_email, primary_contact_phone, billing_address_line1, billing_address_line2, billing_postal_code, billing_city, billing_country, shipping_address_line1, shipping_address_line2, shipping_postal_code, shipping_city, shipping_country, notes")
+      .order("name");
+    if (error) { toast.error(error.message); return; }
+    // Ordre EXACT Indy (17 colonnes) :
+    // Type | Nom de famille | Prénom | Nom d'entreprise | N° SIRET | N° de TVA | Adresse facturation | Ville facturation | Code postal | Pays (Alpha-2) | Adresse livraison | Ville livraison | Code postal | Pays | Téléphone | Email(s) | Informations supplémentaires
+    const header = [
+      "Type", "Nom de famille", "Prénom", "Nom d'entreprise", "N° SIRET", "N° de TVA",
+      "Adresse facturation", "Ville facturation", "Code postal", "Pays (Alpha-2)",
+      "Adresse livraison", "Ville livraison", "Code postal", "Pays",
+      "Téléphone", "Email(s)", "Informations supplémentaires",
+    ];
+    const toAlpha2 = (v?: string | null) => {
+      if (!v) return "";
+      const s = v.trim();
+      if (s.length === 2) return s.toUpperCase();
+      const map: Record<string, string> = { france: "FR", belgique: "BE", suisse: "CH", luxembourg: "LU", canada: "CA", "royaume-uni": "GB", "royaume uni": "GB", espagne: "ES", italie: "IT", allemagne: "DE", portugal: "PT", "pays-bas": "NL" };
+      return map[s.toLowerCase()] ?? s.toUpperCase().slice(0, 2);
+    };
+    const rows = (all ?? []).map((c: any) => {
+      // Company if SIRET or legal_name present, else particulier
+      const isCompany = Boolean(c.siret || c.legal_name);
+      const type = isCompany ? "ENTREPRISE" : "PARTICULIER";
+      // Split name for particulier: "Prénom Nom"
+      let firstName = "", lastName = "";
+      if (!isCompany && c.name) {
+        const parts = String(c.name).trim().split(/\s+/);
+        if (parts.length === 1) { lastName = parts[0]; }
+        else { firstName = parts[0]; lastName = parts.slice(1).join(" "); }
+      }
+      const billAddr = [c.billing_address_line1, c.billing_address_line2].filter(Boolean).join(", ");
+      const shipAddr = [c.shipping_address_line1, c.shipping_address_line2].filter(Boolean).join(", ");
+      return [
+        type,
+        lastName,
+        firstName,
+        isCompany ? (c.legal_name ?? c.name ?? "") : "",
+        c.siret ?? "",
+        c.vat_number ?? "",
+        billAddr,
+        c.billing_city ?? "",
+        c.billing_postal_code ?? "",
+        toAlpha2(c.billing_country) || (isCompany ? "FR" : ""),
+        shipAddr,
+        c.shipping_city ?? "",
+        c.shipping_postal_code ?? "",
+        toAlpha2(c.shipping_country),
+        c.primary_contact_phone ?? "",
+        c.primary_contact_email ?? "",
+        (c.notes ?? "").toString().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 500),
+      ];
+    });
+    downloadCsv(`clients-indy-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+    toast.success(`${rows.length} client(s) exporté(s) au format Indy.`);
   }
 
   async function exportPdf(inv: any) {
@@ -441,7 +532,21 @@ function InvoicesTab() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="outline" onClick={exportCsv}><Download className="h-4 w-4 mr-1" /> Export Indy (CSV)</Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="outline"><Download className="h-4 w-4 mr-1" /> Export Indy</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel>Exports pour Indy</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={exportClientsIndy}>
+              Clients (CSV import Indy)
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={exportInvoicesCsv}>
+              Recettes / factures (CSV)
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button size="sm" variant="outline" onClick={() => setCreating("quote")}><Plus className="h-4 w-4 mr-1" /> Devis</Button>
         <Button size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground" onClick={() => setCreating("invoice")}><Plus className="h-4 w-4 mr-1" /> Facture</Button>
       </div>
