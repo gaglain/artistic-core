@@ -15,6 +15,7 @@ import { Plus, Trash2, Clock, Timer, ArrowUp, ArrowDown } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { NotionImportDialog } from "@/components/notion-import-dialog";
+import { TaskAttachments } from "@/components/task-attachments";
 
 const tasksQuery = queryOptions({
   queryKey: ["tasks"],
@@ -852,6 +853,8 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
             <Button type="submit" className="bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
           </DialogFooter>
         </form>
+
+        <TaskAttachments taskId={task.id} />
 
         <div className="mt-6 border-t border-border/60 pt-4">
           <div className="flex items-center justify-between mb-3">
