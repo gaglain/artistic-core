@@ -452,6 +452,7 @@ export type Database = {
           project_id: string | null
           size_bytes: number | null
           storage_path: string
+          task_id: string | null
           uploaded_by: string | null
           version: number
         }
@@ -468,6 +469,7 @@ export type Database = {
           project_id?: string | null
           size_bytes?: number | null
           storage_path: string
+          task_id?: string | null
           uploaded_by?: string | null
           version?: number
         }
@@ -484,6 +486,7 @@ export type Database = {
           project_id?: string | null
           size_bytes?: number | null
           storage_path?: string
+          task_id?: string | null
           uploaded_by?: string | null
           version?: number
         }
@@ -507,6 +510,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
         ]
