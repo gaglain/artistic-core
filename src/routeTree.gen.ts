@@ -36,6 +36,7 @@ import { Route as ApiPublicNotifyNewLeadRouteImport } from './routes/api/public/
 import { Route as ApiPublicFirebaseConfigDotjsonRouteImport } from './routes/api/public/firebase-config[.]json'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated.clients.$id'
 import { Route as ApiPublicSiteImageSplatRouteImport } from './routes/api/public/site-image.$'
+import { Route as ApiPublicHooksTaskRemindersRouteImport } from './routes/api/public/hooks/task-reminders'
 import { Route as ApiPublicHooksInvoiceRemindersRouteImport } from './routes/api/public/hooks/invoice-reminders'
 import { Route as ApiPublicHooksInboxPollRouteImport } from './routes/api/public/hooks/inbox-poll'
 import { Route as ApiPublicHooksInboxIngestRouteImport } from './routes/api/public/hooks/inbox-ingest'
@@ -177,6 +178,12 @@ const ApiPublicSiteImageSplatRoute = ApiPublicSiteImageSplatRouteImport.update({
   path: '/api/public/site-image/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksTaskRemindersRoute =
+  ApiPublicHooksTaskRemindersRouteImport.update({
+    id: '/api/public/hooks/task-reminders',
+    path: '/api/public/hooks/task-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksInvoiceRemindersRoute =
   ApiPublicHooksInvoiceRemindersRouteImport.update({
     id: '/api/public/hooks/invoice-reminders',
@@ -230,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
   '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
+  '/api/public/hooks/task-reminders': typeof ApiPublicHooksTaskRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRoutesByTo {
@@ -262,6 +270,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
   '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
+  '/api/public/hooks/task-reminders': typeof ApiPublicHooksTaskRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRoutesById {
@@ -296,6 +305,7 @@ export interface FileRoutesById {
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
   '/api/public/hooks/invoice-reminders': typeof ApiPublicHooksInvoiceRemindersRoute
+  '/api/public/hooks/task-reminders': typeof ApiPublicHooksTaskRemindersRoute
   '/api/public/site-image/$': typeof ApiPublicSiteImageSplatRoute
 }
 export interface FileRouteTypes {
@@ -330,6 +340,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
     | '/api/public/hooks/invoice-reminders'
+    | '/api/public/hooks/task-reminders'
     | '/api/public/site-image/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -362,6 +373,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
     | '/api/public/hooks/invoice-reminders'
+    | '/api/public/hooks/task-reminders'
     | '/api/public/site-image/$'
   id:
     | '__root__'
@@ -395,6 +407,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
     | '/api/public/hooks/invoice-reminders'
+    | '/api/public/hooks/task-reminders'
     | '/api/public/site-image/$'
   fileRoutesById: FileRoutesById
 }
@@ -415,6 +428,7 @@ export interface RootRouteChildren {
   ApiPublicHooksInboxIngestRoute: typeof ApiPublicHooksInboxIngestRoute
   ApiPublicHooksInboxPollRoute: typeof ApiPublicHooksInboxPollRoute
   ApiPublicHooksInvoiceRemindersRoute: typeof ApiPublicHooksInvoiceRemindersRoute
+  ApiPublicHooksTaskRemindersRoute: typeof ApiPublicHooksTaskRemindersRoute
   ApiPublicSiteImageSplatRoute: typeof ApiPublicSiteImageSplatRoute
 }
 
@@ -609,6 +623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSiteImageSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/task-reminders': {
+      id: '/api/public/hooks/task-reminders'
+      path: '/api/public/hooks/task-reminders'
+      fullPath: '/api/public/hooks/task-reminders'
+      preLoaderRoute: typeof ApiPublicHooksTaskRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/invoice-reminders': {
       id: '/api/public/hooks/invoice-reminders'
       path: '/api/public/hooks/invoice-reminders'
@@ -705,6 +726,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksInboxIngestRoute: ApiPublicHooksInboxIngestRoute,
   ApiPublicHooksInboxPollRoute: ApiPublicHooksInboxPollRoute,
   ApiPublicHooksInvoiceRemindersRoute: ApiPublicHooksInvoiceRemindersRoute,
+  ApiPublicHooksTaskRemindersRoute: ApiPublicHooksTaskRemindersRoute,
   ApiPublicSiteImageSplatRoute: ApiPublicSiteImageSplatRoute,
 }
 export const routeTree = rootRouteImport
