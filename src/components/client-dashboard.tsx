@@ -38,10 +38,7 @@ export const clientDashboardQuery = (id: string) =>
       }
       const taskMap = new Map<string, any>();
       for (const t of [...(tasks.data ?? []), ...projectTasks]) taskMap.set(t.id, t);
-      const entryKey = (e: any) => `${e.task_id ?? ""}|${e.project_id ?? ""}|${e.minutes}`;
-      const entryMap = new Map<string, any>();
-      for (const e of [...(entries.data ?? []), ...projectEntries]) entryMap.set(entryKey(e) + Math.random(), e);
-      const dedupEntries = [...(entries.data ?? []), ...projectEntries.filter((e) => e.client_id !== id)];
+      const dedupEntries = [...(entries.data ?? []), ...projectEntries.filter((e: any) => e.client_id !== id)];
       return {
         projects: projects.data ?? [],
         tasks: [...taskMap.values()],
