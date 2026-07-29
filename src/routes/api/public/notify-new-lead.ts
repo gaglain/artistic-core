@@ -74,25 +74,12 @@ export const Route = createFileRoute("/api/public/notify-new-lead")({
         const optedIn = adminIds.filter((id) => !disabled.has(id));
         if (optedIn.length === 0) return Response.json({ sent: 0 });
 
-        const { data: subs } = await supabaseAdmin
-          .from("push_subscriptions")
-          .select("token")
-          .in("user_id", optedIn);
-        const tokens = (subs ?? []).map((s) => s.token);
-
-        const { sendPushToTokens } = await import("@/lib/fcm.server");
-        const result = await sendPushToTokens(tokens, {
+        const { sendPushToUsers } = await import("@/lib/fcm.server");
+        const result = await sendPushToUsers(optedIn, {
           title: `Nouveau contact : ${lead.full_name}`,
           body: (lead.message || "").slice(0, 140),
           link: "/crm",
         });
-
-        if (result.invalidTokens.length > 0) {
-          await supabaseAdmin
-            .from("push_subscriptions")
-            .delete()
-            .in("token", result.invalidTokens);
-        }
 
         return Response.json({ sent: result.sent });
       },
