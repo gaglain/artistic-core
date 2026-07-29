@@ -607,12 +607,15 @@ function InvoicesTab() {
         tax_rate: quote.tax_rate,
         tax_amount: quote.tax_amount,
         total: quote.total,
+        discount_type: quote.discount_type ?? "percent",
+        discount_value: quote.discount_value ?? 0,
+        discount_amount: quote.discount_amount ?? 0,
         currency: quote.currency,
         notes: quote.notes,
       }).select("id").single();
       if (error) throw error;
       // Copy items
-      const { data: items } = await supabase.from("invoice_items").select("description,quantity,unit_price,total,position").eq("invoice_id", quote.id);
+      const { data: items } = await supabase.from("invoice_items").select("description,quantity,unit_price,discount_percent,tax_rate,total,position").eq("invoice_id", quote.id);
       if (items && items.length > 0) {
         await supabase.from("invoice_items").insert(items.map((it: any) => ({ ...it, invoice_id: inv.id })));
       }
