@@ -25,7 +25,7 @@ const expensesQuery = queryOptions({
 });
 const clientsListQuery = queryOptions({
   queryKey: ["clients-simple"],
-  queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [],
+  queryFn: async () => (await supabase.from("clients").select("id,name,default_hourly_rate").order("name")).data ?? [],
 });
 const billingSettingsQuery = queryOptions({
   queryKey: ["billing-settings"],
