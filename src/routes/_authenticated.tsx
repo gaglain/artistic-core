@@ -11,6 +11,14 @@ import { useEffect } from "react";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
+    // Session locale d'abord (localStorage) : évite de renvoyer vers /auth au
+    // démarrage de la PWA quand le réseau est lent ou indisponible.
+    const { data: sessionData } = await supabase.auth.getSession();
+    const session = sessionData.session;
+    if (session?.user) {
+      return { user: session.user };
+    }
+    // Pas de session locale → vérification réseau (cas d'un lien de connexion).
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) {
       throw redirect({ to: "/auth", search: { redirect: location.href } });

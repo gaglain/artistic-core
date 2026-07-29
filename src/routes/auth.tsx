@@ -23,9 +23,17 @@ function AuthPage() {
   const { redirect } = useSearch({ from: "/auth" });
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: redirect ?? "/dashboard" });
+    let cancelled = false;
+    // getSession() lit le localStorage : redirection immédiate au lancement de
+    // la PWA si la session est encore valide, sans dépendre du réseau.
+    supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled && data.session?.user) {
+        navigate({ to: redirect ?? "/dashboard", replace: true });
+      }
     });
+    return () => {
+      cancelled = true;
+    };
   }, [navigate, redirect]);
 
   return (
