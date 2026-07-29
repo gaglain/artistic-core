@@ -1,0 +1,236 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Pause, Play, Square, Timer, X, ChevronDown } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const STORAGE_KEY = "time-tracker-state-v1";
+
+type Running = {
+  taskId: string;
+  startedAt: number; // epoch ms of current segment start (null if paused)
+  accumulatedMs: number;
+  paused: boolean;
+};
+
+function fmt(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+export function TimeTrackerWidget() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [clientId, setClientId] = useState<string>("all");
+  const [projectId, setProjectId] = useState<string>("all");
+  const [taskId, setTaskId] = useState<string>("");
+  const [running, setRunning] = useState<Running | null>(null);
+  const [, setTick] = useState(0);
+  const hydrated = useRef(false);
+
+  const { data: clients = [] } = useQuery({
+    queryKey: ["tt-clients"],
+    queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [],
+  });
+  const { data: projects = [] } = useQuery({
+    queryKey: ["tt-projects"],
+    queryFn: async () => (await supabase.from("projects").select("id,title,client_id").order("title")).data ?? [],
+  });
+  const { data: tasks = [] } = useQuery({
+    queryKey: ["tt-tasks"],
+    queryFn: async () =>
+      (
+        await supabase
+          .from("tasks")
+          .select("id,title,status,project_id,client_id")
+          .neq("status", "done")
+          .order("created_at", { ascending: false })
+          .limit(300)
+      ).data ?? [],
+  });
+
+  // hydrate from localStorage
+  useEffect(() => {
+    if (hydrated.current) return;
+    hydrated.current = true;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const s = JSON.parse(raw) as Running;
+        if (s?.taskId) {
+          setRunning(s);
+          setTaskId(s.taskId);
+          setOpen(true);
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated.current) return;
+    if (running) localStorage.setItem(STORAGE_KEY, JSON.stringify(running));
+    else localStorage.removeItem(STORAGE_KEY);
+  }, [running]);
+
+  useEffect(() => {
+    if (!running || running.paused) return;
+    const i = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(i);
+  }, [running]);
+
+  const filteredProjects = useMemo(
+    () => (clientId === "all" ? projects : projects.filter((p: any) => p.client_id === clientId)),
+    [projects, clientId],
+  );
+  const filteredTasks = useMemo(
+    () =>
+      tasks.filter((t: any) => {
+        if (projectId !== "all" && t.project_id !== projectId) return false;
+        if (clientId !== "all") {
+          const proj = projects.find((p: any) => p.id === t.project_id);
+          if (t.client_id !== clientId && proj?.client_id !== clientId) return false;
+        }
+        return true;
+      }),
+    [tasks, projects, projectId, clientId],
+  );
+
+  const activeTask = tasks.find((t: any) => t.id === (running?.taskId ?? taskId));
+  const elapsed = running ? running.accumulatedMs + (running.paused ? 0 : Date.now() - running.startedAt) : 0;
+
+  function start() {
+    if (!taskId) return toast.error("Choisis une tâche.");
+    setRunning({ taskId, startedAt: Date.now(), accumulatedMs: 0, paused: false });
+  }
+
+  function togglePause() {
+    setRunning((r) => {
+      if (!r) return r;
+      if (r.paused) return { ...r, paused: false, startedAt: Date.now() };
+      return { ...r, paused: true, accumulatedMs: r.accumulatedMs + (Date.now() - r.startedAt) };
+    });
+  }
+
+  async function stop() {
+    if (!running) return;
+    const totalMs = running.accumulatedMs + (running.paused ? 0 : Date.now() - running.startedAt);
+    const minutes = Math.round(totalMs / 60000);
+    const taskRef = running.taskId;
+    setRunning(null);
+    if (minutes < 1) {
+      toast.info("Moins d'une minute : rien enregistré.");
+      return;
+    }
+    const { data: userData } = await supabase.auth.getUser();
+    const { error } = await supabase.from("task_time_entries").insert({
+      task_id: taskRef,
+      user_id: userData.user?.id ?? null,
+      minutes,
+      occurred_on: new Date().toISOString().slice(0, 10),
+      note: "Chronomètre",
+    });
+    if (error) return toast.error(error.message);
+    toast.success(`${minutes} min enregistrées.`);
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 shadow-lg hover:border-accent transition-colors"
+      >
+        <Timer className="h-4 w-4 text-accent" />
+        <span className="text-sm tabular-nums">{running ? fmt(elapsed) : "Chrono"}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-border bg-card shadow-xl">
+      <div className="flex items-center justify-between border-b border-border/60 px-3 py-2">
+        <div className="flex items-center gap-2 text-sm">
+          <Timer className="h-4 w-4 text-accent" />
+          <span className="uppercase tracking-wider text-xs text-muted-foreground">Compteur de temps</span>
+        </div>
+        <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground">
+          {running ? <ChevronDown className="h-4 w-4" /> : <X className="h-4 w-4" />}
+        </button>
+      </div>
+
+      <div className="p-3 space-y-3">
+        {running ? (
+          <div>
+            <div className="font-serif text-3xl tabular-nums">{fmt(elapsed)}</div>
+            <div className="text-sm text-muted-foreground truncate">{activeTask?.title ?? "Tâche"}</div>
+          </div>
+        ) : (
+          <>
+            <Select value={clientId} onValueChange={(v) => { setClientId(v); setProjectId("all"); setTaskId(""); }}>
+              <SelectTrigger><SelectValue placeholder="Client" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les clients</SelectItem>
+                {clients.map((c: any) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={projectId} onValueChange={(v) => { setProjectId(v); setTaskId(""); }}>
+              <SelectTrigger><SelectValue placeholder="Projet" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les projets</SelectItem>
+                {filteredProjects.map((p: any) => (
+                  <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={taskId} onValueChange={setTaskId}>
+              <SelectTrigger><SelectValue placeholder="Tâche" /></SelectTrigger>
+              <SelectContent>
+                {filteredTasks.length === 0 ? (
+                  <SelectItem value="none" disabled>Aucune tâche</SelectItem>
+                ) : (
+                  filteredTasks.map((t: any) => (
+                    <SelectItem key={t.id} value={t.id}>{t.title}</SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+
+        <div className="flex gap-2">
+          {running ? (
+            <>
+              <Button variant="outline" size="sm" className="flex-1" onClick={togglePause}>
+                {running.paused ? <Play className="h-4 w-4 mr-1" /> : <Pause className="h-4 w-4 mr-1" />}
+                {running.paused ? "Reprendre" : "Pause"}
+              </Button>
+              <Button size="sm" className="flex-1" onClick={stop}>
+                <Square className="h-4 w-4 mr-1" /> Stop
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" className="w-full" onClick={start} disabled={!taskId}>
+              <Play className="h-4 w-4 mr-1" /> Démarrer
+            </Button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3 text-xs text-muted-foreground border-t border-border/60 pt-2">
+          <Link to="/crm" className="hover:text-accent">Clients</Link>
+          <Link to="/projects" className="hover:text-accent">Projets</Link>
+          <Link to="/tasks" className="hover:text-accent">Tâches</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
