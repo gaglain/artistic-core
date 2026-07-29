@@ -1156,13 +1156,55 @@ function InvoiceEditor({
               </div>
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Total brut HT</span>
+                  <span>{euros(totals.gross)}</span>
+                </div>
+                {totals.lineDiscounts > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Remises lignes</span>
+                    <span>− {euros(totals.lineDiscounts)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-sm gap-2">
+                  <span className="text-muted-foreground">Remise globale</span>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={discountValue}
+                      onChange={(e) => setDiscountValue(Number(e.target.value))}
+                      className="w-24 h-8 text-right"
+                    />
+                    <select
+                      value={discountType}
+                      onChange={(e) => setDiscountType(e.target.value)}
+                      className="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
+                    >
+                      <option value="percent">%</option>
+                      <option value="amount">€</option>
+                    </select>
+                  </div>
+                </div>
+                {totals.globalDiscount > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Montant remise globale</span>
+                    <span>− {euros(totals.globalDiscount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Sous-total HT</span>
                   <span className="font-medium">{euros(subtotal)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm gap-2">
-                  <span className="text-muted-foreground">TVA</span>
+                  <span className="text-muted-foreground">TVA (toutes lignes)</span>
                   <div className="flex items-center gap-1">
-                    <Input type="number" step="0.1" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} className="w-20 h-8 text-right" />
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={taxRate}
+                      onChange={(e) => applyTaxRateToAll(Number(e.target.value))}
+                      className="w-20 h-8 text-right"
+                    />
                     <span className="text-muted-foreground">%</span>
                   </div>
                 </div>
@@ -1186,9 +1228,12 @@ function InvoiceEditor({
                     const inv = {
                         ...invoice,
                         subtotal,
-                        tax_rate: taxRate,
+                        tax_rate: totals.effectiveTaxRate,
                         tax_amount: taxAmount,
                         total,
+                        discount_type: discountType,
+                        discount_value: discountValue,
+                        discount_amount: totals.discountAmount,
                         notes,
                         due_date: dueDate,
                         issue_date: issueDate,
