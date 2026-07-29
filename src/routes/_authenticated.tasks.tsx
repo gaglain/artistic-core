@@ -196,6 +196,7 @@ function TasksModule() {
     const rateRaw = form.get("hourly_rate");
     if (status) {
       patch.status = status;
+      if (status === "recurring") (patch as any).is_recurring = true;
       patch.completed_at = status === "done" ? new Date().toISOString() : null;
     }
     if (priority) patch.priority = priority;
