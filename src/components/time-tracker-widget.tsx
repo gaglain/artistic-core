@@ -84,6 +84,7 @@ export function TimeTrackerWidget() {
     if (!hydrated.current) return;
     if (running) localStorage.setItem(STORAGE_KEY, JSON.stringify(running));
     else localStorage.removeItem(STORAGE_KEY);
+    window.dispatchEvent(new Event("time-tracker-change"));
   }, [running]);
 
   useEffect(() => {
