@@ -121,11 +121,13 @@ type TimeGroup = {
 function TimeImportDialog({
   clientId,
   clientRate,
+  defaultTaxRate,
   onImport,
   onClose,
 }: {
   clientId: string;
   clientRate: number;
+  defaultTaxRate: number;
   onImport: (lines: LineDraft[]) => void;
   onClose: () => void;
 }) {
@@ -197,6 +199,8 @@ function TimeImportDialog({
         description: `${g.label} — ${hours.toLocaleString("fr-FR")} h`,
         quantity: hours,
         unit_price: g.rate,
+        discount_percent: 0,
+        tax_rate: defaultTaxRate,
       };
     });
     if (lines.length === 0) {
