@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Plus, Trash2, Star, ArrowLeft } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
+import { ClientDashboard, clientDashboardQuery } from "@/components/client-dashboard";
 
 const clientQuery = (id: string) =>
   queryOptions({
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/_authenticated/clients/$id")({
       context.queryClient.ensureQueryData(clientQuery(params.id)),
       context.queryClient.ensureQueryData(contactsQuery(params.id)),
       context.queryClient.ensureQueryData(recurrencesQuery(params.id)),
+      context.queryClient.ensureQueryData(clientDashboardQuery(params.id)),
     ]);
   },
   component: ClientDetailPage,
@@ -73,12 +75,14 @@ function ClientDetailPage() {
       </Button>
       <Suspense fallback={null}>
         <ClientHeader id={id} />
-        <Tabs defaultValue="info" className="mt-8">
+        <Tabs defaultValue="dashboard" className="mt-8">
           <TabsList>
+            <TabsTrigger value="dashboard">Tableau de bord</TabsTrigger>
             <TabsTrigger value="info">Informations</TabsTrigger>
             <TabsTrigger value="contacts">Contacts</TabsTrigger>
             <TabsTrigger value="recurrences">Récurrences</TabsTrigger>
           </TabsList>
+          <TabsContent value="dashboard" className="mt-6"><ClientDashboard id={id} /></TabsContent>
           <TabsContent value="info" className="mt-6"><ClientInfoTab id={id} /></TabsContent>
           <TabsContent value="contacts" className="mt-6"><ContactsTab id={id} /></TabsContent>
           <TabsContent value="recurrences" className="mt-6"><RecurrencesTab id={id} /></TabsContent>
