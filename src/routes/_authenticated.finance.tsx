@@ -1019,7 +1019,9 @@ function InvoiceEditor({
             description: l.description,
             quantity: l.quantity,
             unit_price: l.unit_price,
-            total: Number(l.quantity) * Number(l.unit_price),
+            discount_percent: Number(l.discount_percent || 0),
+            tax_rate: Number(l.tax_rate || 0),
+            total: lineNet(l),
             position: i,
           })),
         );
