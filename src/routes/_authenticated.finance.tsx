@@ -1243,6 +1243,8 @@ function InvoiceEditor({
                         description: l.description,
                         quantity: l.quantity,
                         unit_price: l.unit_price,
+                        discount_percent: l.discount_percent,
+                        tax_rate: l.tax_rate,
                     }));
                     const label = effectiveKind === "quote" ? "Devis" : "Facture";
                     setPreview({
@@ -1268,6 +1270,7 @@ function InvoiceEditor({
         <TimeImportDialog
           clientId={clientId}
           clientRate={Number(clients.find((c: any) => c.id === clientId)?.default_hourly_rate ?? 0)}
+          defaultTaxRate={taxRate}
           onClose={() => setTimeImport(false)}
           onImport={(newLines) => {
             setLines((prev) => {
