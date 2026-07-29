@@ -46,8 +46,14 @@ export const Route = createFileRoute("/_authenticated/tasks")({
   component: TasksPage,
 });
 
-const STATUSES = ["todo", "in_progress", "review", "done"];
-const STATUS_LABEL: Record<string, string> = { todo: "À faire", in_progress: "En cours", review: "En revue", done: "Terminé" };
+const STATUSES = ["todo", "in_progress", "review", "recurring", "done"];
+const STATUS_LABEL: Record<string, string> = {
+  todo: "À faire",
+  in_progress: "En cours",
+  review: "En revue",
+  recurring: "Récurrent / Journalier",
+  done: "Terminé",
+};
 
 function totalMinutes(t: any): number {
   return (t.time_entries ?? []).reduce((s: number, e: any) => s + (e.minutes ?? 0), 0);
@@ -190,6 +196,7 @@ function TasksModule() {
     const rateRaw = form.get("hourly_rate");
     if (status) {
       patch.status = status;
+      if (status === "recurring") (patch as any).is_recurring = true;
       patch.completed_at = status === "done" ? new Date().toISOString() : null;
     }
     if (priority) patch.priority = priority;
@@ -279,8 +286,9 @@ function TasksModule() {
 
   async function toggle(t: any) {
     const done = t.status !== "done";
+    const back = t.is_recurring ? "recurring" : "todo";
     await supabase.from("tasks").update({
-      status: done ? "done" : "todo",
+      status: done ? "done" : back,
       completed_at: done ? new Date().toISOString() : null,
     }).eq("id", t.id);
     qc.invalidateQueries({ queryKey: ["tasks"] });
@@ -289,6 +297,7 @@ function TasksModule() {
   async function setStatus(t: any, status: string) {
     await supabase.from("tasks").update({
       status,
+      is_recurring: status === "recurring" ? true : t.is_recurring ?? false,
       completed_at: status === "done" ? new Date().toISOString() : null,
     }).eq("id", t.id);
     qc.invalidateQueries({ queryKey: ["tasks"] });
@@ -637,7 +646,7 @@ function ListView({
 
 function KanbanView({ tasks, onOpen, onSetStatus }: { tasks: any[]; onOpen: (t: any) => void; onSetStatus: (t: any, s: string) => void }) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
       {STATUSES.map((status) => (
         <div
           key={status}
@@ -761,6 +770,8 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
       estimated_minutes: estMinutes > 0 ? estMinutes : null,
       hourly_rate: f.get("hourly_rate") ? Number(f.get("hourly_rate")) : null,
     };
+    if (patch.status === "recurring") patch.is_recurring = true;
+    patch.completed_at = patch.status === "done" ? task.completed_at ?? new Date().toISOString() : null;
     const { error } = await supabase.from("tasks").update(patch).eq("id", task.id);
     if (error) return toast.error(error.message);
     toast.success("Tâche mise à jour.");
