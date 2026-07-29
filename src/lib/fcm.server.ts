@@ -108,12 +108,14 @@ export async function sendPushToTokens(
       const message = {
         message: {
           token,
-          notification: { title: payload.title, body: payload.body },
           data: {
+            title: payload.title,
+            body: payload.body,
             ...(payload.link ? { link: payload.link } : {}),
             ...(payload.badge != null ? { badge: String(payload.badge) } : {}),
           },
           webpush: {
+            headers: { Urgency: "high", TTL: "86400" },
             fcm_options: { link: payload.link || "/crm" },
           },
         },
@@ -139,4 +141,49 @@ export async function sendPushToTokens(
   );
 
   return { sent, invalidTokens };
+}
+
+/**
+ * Envoie un push à des utilisateurs en calculant, pour chacun, le nombre de
+ * notifications non lues → la pastille rouge (badge) de l'icône PWA reste
+ * juste même quand l'app est fermée.
+ */
+export async function sendPushToUsers(
+  userIds: string[],
+  payload: Omit<PushPayload, "badge">,
+): Promise<{ sent: number }> {
+  if (userIds.length === 0) return { sent: 0 };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  const { data: subs } = await supabaseAdmin
+    .from("push_subscriptions")
+    .select("user_id, token")
+    .in("user_id", userIds);
+  if (!subs || subs.length === 0) return { sent: 0 };
+
+  let sent = 0;
+  const invalid: string[] = [];
+
+  await Promise.all(
+    userIds.map(async (uid) => {
+      const tokens = subs.filter((s) => s.user_id === uid).map((s) => s.token);
+      if (tokens.length === 0) return;
+      const { count } = await supabaseAdmin
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", uid)
+        .eq("is_read", false);
+      const res = await sendPushToTokens(tokens, {
+        ...payload,
+        badge: count ?? 1,
+      });
+      sent += res.sent;
+      invalid.push(...res.invalidTokens);
+    }),
+  );
+
+  if (invalid.length > 0) {
+    await supabaseAdmin.from("push_subscriptions").delete().in("token", invalid);
+  }
+  return { sent };
 }
