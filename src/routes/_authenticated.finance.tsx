@@ -80,8 +80,35 @@ const STATUS_TONE: Record<string, string> = {
   overdue: "bg-red-500/15 text-red-700 dark:text-red-400",
 };
 
-type LineDraft = { description: string; quantity: number; unit_price: number };
-const emptyLine = (): LineDraft => ({ description: "", quantity: 1, unit_price: 0 });
+type LineDraft = { description: string; quantity: number; unit_price: number; discount_percent: number; tax_rate: number };
+const emptyLine = (taxRate = 0): LineDraft => ({ description: "", quantity: 1, unit_price: 0, discount_percent: 0, tax_rate: taxRate });
+
+const lineGross = (l: LineDraft) => Number(l.quantity || 0) * Number(l.unit_price || 0);
+const lineNet = (l: LineDraft) => lineGross(l) * (1 - Number(l.discount_percent || 0) / 100);
+
+function computeTotals(lines: LineDraft[], discountType: string, discountValue: number) {
+  const gross = lines.reduce((s, l) => s + lineGross(l), 0);
+  const net = lines.reduce((s, l) => s + lineNet(l), 0);
+  const lineDiscounts = gross - net;
+  const globalDiscount = Math.min(
+    discountType === "amount" ? Number(discountValue || 0) : net * (Number(discountValue || 0) / 100),
+    net,
+  );
+  const subtotal = net - globalDiscount;
+  const ratio = net > 0 ? subtotal / net : 0;
+  const taxAmount = lines.reduce((s, l) => s + lineNet(l) * ratio * (Number(l.tax_rate || 0) / 100), 0);
+  const effectiveTaxRate = subtotal > 0 ? (taxAmount / subtotal) * 100 : 0;
+  return {
+    gross,
+    lineDiscounts,
+    globalDiscount,
+    discountAmount: lineDiscounts + globalDiscount,
+    subtotal,
+    taxAmount,
+    effectiveTaxRate: Math.round(effectiveTaxRate * 100) / 100,
+    total: subtotal + taxAmount,
+  };
+}
 
 type TimeGroup = {
   key: string;
