@@ -1102,15 +1102,17 @@ function InvoiceEditor({
               </div>
               <div className="border border-border/60 rounded-md overflow-hidden">
                 <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
-                  <div className="col-span-6">Description</div>
+                  <div className="col-span-4">Description</div>
                   <div className="col-span-1 text-right">Qté</div>
                   <div className="col-span-2 text-right">PU HT</div>
-                  <div className="col-span-2 text-right">Total</div>
+                  <div className="col-span-1 text-right">Rem. %</div>
+                  <div className="col-span-1 text-right">TVA %</div>
+                  <div className="col-span-2 text-right">Total HT</div>
                   <div className="col-span-1"></div>
                 </div>
                 {lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-12 gap-2 px-3 py-2 border-t border-border/60 items-center">
-                    <div className="col-span-6">
+                    <div className="col-span-4">
                       <Input value={l.description} onChange={(e) => updateLine(i, { description: e.target.value })} placeholder="Description de la prestation…" />
                     </div>
                     <div className="col-span-1">
@@ -1119,7 +1121,18 @@ function InvoiceEditor({
                     <div className="col-span-2">
                       <Input type="number" step="0.01" value={l.unit_price} onChange={(e) => updateLine(i, { unit_price: Number(e.target.value) })} className="text-right" />
                     </div>
-                    <div className="col-span-2 text-right text-sm font-medium">{euros(Number(l.quantity) * Number(l.unit_price))}</div>
+                    <div className="col-span-1">
+                      <Input type="number" step="1" value={l.discount_percent} onChange={(e) => updateLine(i, { discount_percent: Number(e.target.value) })} className="text-right px-2" />
+                    </div>
+                    <div className="col-span-1">
+                      <Input type="number" step="0.1" value={l.tax_rate} onChange={(e) => updateLine(i, { tax_rate: Number(e.target.value) })} className="text-right px-2" />
+                    </div>
+                    <div className="col-span-2 text-right text-sm font-medium">
+                      {euros(lineNet(l))}
+                      {Number(l.discount_percent) > 0 && (
+                        <div className="text-[11px] text-muted-foreground line-through">{euros(lineGross(l))}</div>
+                      )}
+                    </div>
                     <div className="col-span-1 text-right">
                       <Button size="sm" variant="ghost" onClick={() => removeLine(i)} disabled={lines.length === 1}>
                         <Trash2 className="h-4 w-4 text-muted-foreground" />
