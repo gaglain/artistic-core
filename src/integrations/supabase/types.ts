@@ -1615,36 +1615,59 @@ export type Database = {
       }
       task_time_entries: {
         Row: {
+          client_id: string | null
           created_at: string
           id: string
+          label: string | null
           minutes: number
           note: string | null
           occurred_on: string
-          task_id: string
+          project_id: string | null
+          task_id: string | null
           updated_at: string
           user_id: string | null
         }
         Insert: {
+          client_id?: string | null
           created_at?: string
           id?: string
+          label?: string | null
           minutes: number
           note?: string | null
           occurred_on?: string
-          task_id: string
+          project_id?: string | null
+          task_id?: string | null
           updated_at?: string
           user_id?: string | null
         }
         Update: {
+          client_id?: string | null
           created_at?: string
           id?: string
+          label?: string | null
           minutes?: number
           note?: string | null
           occurred_on?: string
-          task_id?: string
+          project_id?: string | null
+          task_id?: string | null
           updated_at?: string
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "task_time_entries_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_time_entries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "task_time_entries_task_id_fkey"
             columns: ["task_id"]
