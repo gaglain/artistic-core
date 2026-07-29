@@ -1163,6 +1163,21 @@ function InvoiceEditor({
       {preview && (
         <PdfPreviewDialog html={preview.html} title={preview.title} onClose={() => setPreview(null)} />
       )}
+      {timeImport && (
+        <TimeImportDialog
+          clientId={clientId}
+          clientRate={Number(clients.find((c: any) => c.id === clientId)?.default_hourly_rate ?? 0)}
+          onClose={() => setTimeImport(false)}
+          onImport={(newLines) => {
+            setLines((prev) => {
+              const kept = prev.filter((l) => l.description.trim().length > 0);
+              return [...kept, ...newLines];
+            });
+            setTimeImport(false);
+            toast.success("Lignes de temps ajoutées.");
+          }}
+        />
+      )}
     </Dialog>
   );
 }
