@@ -34,7 +34,7 @@ const projectQuery = (id: string) =>
     },
   });
 
-export const Route = createFileRoute("/_authenticated/projects/$id")({
+export const Route = createFileRoute("/_authenticated/projects_/$id")({
   head: () => ({
     meta: [
       { title: "Tableau de bord projet — Studio OS" },
