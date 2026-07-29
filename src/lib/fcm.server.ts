@@ -88,6 +88,7 @@ export type PushPayload = {
   title: string;
   body: string;
   link?: string;
+  badge?: number;
 };
 
 export async function sendPushToTokens(
@@ -108,7 +109,10 @@ export async function sendPushToTokens(
         message: {
           token,
           notification: { title: payload.title, body: payload.body },
-          data: payload.link ? { link: payload.link } : undefined,
+          data: {
+            ...(payload.link ? { link: payload.link } : {}),
+            ...(payload.badge != null ? { badge: String(payload.badge) } : {}),
+          },
           webpush: {
             fcm_options: { link: payload.link || "/crm" },
           },
