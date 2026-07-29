@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { NotificationBell } from "@/components/notification-bell";
 import { InboxBell } from "@/components/inbox-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { TimeTrackerWidget } from "@/components/time-tracker-widget";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -36,6 +37,7 @@ function AuthenticatedLayout() {
             <Outlet />
           </main>
         </div>
+        <TimeTrackerWidget />
       </div>
     </SidebarProvider>
   );
