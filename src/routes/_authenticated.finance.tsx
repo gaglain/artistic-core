@@ -80,8 +80,35 @@ const STATUS_TONE: Record<string, string> = {
   overdue: "bg-red-500/15 text-red-700 dark:text-red-400",
 };
 
-type LineDraft = { description: string; quantity: number; unit_price: number };
-const emptyLine = (): LineDraft => ({ description: "", quantity: 1, unit_price: 0 });
+type LineDraft = { description: string; quantity: number; unit_price: number; discount_percent: number; tax_rate: number };
+const emptyLine = (taxRate = 0): LineDraft => ({ description: "", quantity: 1, unit_price: 0, discount_percent: 0, tax_rate: taxRate });
+
+const lineGross = (l: LineDraft) => Number(l.quantity || 0) * Number(l.unit_price || 0);
+const lineNet = (l: LineDraft) => lineGross(l) * (1 - Number(l.discount_percent || 0) / 100);
+
+function computeTotals(lines: LineDraft[], discountType: string, discountValue: number) {
+  const gross = lines.reduce((s, l) => s + lineGross(l), 0);
+  const net = lines.reduce((s, l) => s + lineNet(l), 0);
+  const lineDiscounts = gross - net;
+  const globalDiscount = Math.min(
+    discountType === "amount" ? Number(discountValue || 0) : net * (Number(discountValue || 0) / 100),
+    net,
+  );
+  const subtotal = net - globalDiscount;
+  const ratio = net > 0 ? subtotal / net : 0;
+  const taxAmount = lines.reduce((s, l) => s + lineNet(l) * ratio * (Number(l.tax_rate || 0) / 100), 0);
+  const effectiveTaxRate = subtotal > 0 ? (taxAmount / subtotal) * 100 : 0;
+  return {
+    gross,
+    lineDiscounts,
+    globalDiscount,
+    discountAmount: lineDiscounts + globalDiscount,
+    subtotal,
+    taxAmount,
+    effectiveTaxRate: Math.round(effectiveTaxRate * 100) / 100,
+    total: subtotal + taxAmount,
+  };
+}
 
 type TimeGroup = {
   key: string;
@@ -94,11 +121,13 @@ type TimeGroup = {
 function TimeImportDialog({
   clientId,
   clientRate,
+  defaultTaxRate,
   onImport,
   onClose,
 }: {
   clientId: string;
   clientRate: number;
+  defaultTaxRate: number;
   onImport: (lines: LineDraft[]) => void;
   onClose: () => void;
 }) {
@@ -170,6 +199,8 @@ function TimeImportDialog({
         description: `${g.label} — ${hours.toLocaleString("fr-FR")} h`,
         quantity: hours,
         unit_price: g.rate,
+        discount_percent: 0,
+        tax_rate: defaultTaxRate,
       };
     });
     if (lines.length === 0) {
@@ -279,6 +310,9 @@ function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string 
   const taxRate = Number(inv.tax_rate ?? 0);
   const taxAmount = Number(inv.tax_amount ?? 0);
   const total = Number(inv.total ?? 0);
+  const discountAmount = Number(inv.discount_amount ?? 0);
+  const grossTotal = subtotal + discountAmount;
+  const hasDiscount = discountAmount > 0;
   const s = settings ?? {};
   const brandName = s.company_name || "Studio Gaglain";
   const brandLines: string[] = [];
@@ -313,7 +347,11 @@ function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string 
         <td>${escapeHtml(it.description)}</td>
         <td style="text-align:right">${Number(it.quantity).toLocaleString("fr-FR")}</td>
         <td style="text-align:right">${euros(Number(it.unit_price))}</td>
-        <td style="text-align:right">${euros(Number(it.quantity) * Number(it.unit_price))}</td>
+        <td style="text-align:right">${Number(it.discount_percent ?? 0) > 0 ? `${Number(it.discount_percent)} %` : "—"}</td>
+        <td style="text-align:right">${Number(it.tax_rate ?? 0).toLocaleString("fr-FR")} %</td>
+        <td style="text-align:right">${euros(
+          Number(it.quantity) * Number(it.unit_price) * (1 - Number(it.discount_percent ?? 0) / 100),
+        )}</td>
       </tr>`,
     )
     .join("");
@@ -379,10 +417,12 @@ function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string 
   </div>
 </div>
 <table class="items">
-  <thead><tr><th>Description</th><th style="text-align:right">Qté</th><th style="text-align:right">PU HT</th><th style="text-align:right">Total HT</th></tr></thead>
-  <tbody>${rows || `<tr><td colspan="4" style="color:#999;padding:24px 8px">Aucune ligne</td></tr>`}</tbody>
+  <thead><tr><th>Description</th><th style="text-align:right">Qté</th><th style="text-align:right">PU HT</th><th style="text-align:right">Remise</th><th style="text-align:right">TVA</th><th style="text-align:right">Total HT</th></tr></thead>
+  <tbody>${rows || `<tr><td colspan="6" style="color:#999;padding:24px 8px">Aucune ligne</td></tr>`}</tbody>
 </table>
 <div class="totals">
+  ${hasDiscount ? `<div class="row"><span>Total brut HT</span><span>${euros(grossTotal)}</span></div>
+  <div class="row"><span>Remises</span><span>− ${euros(discountAmount)}</span></div>` : ""}
   <div class="row"><span>Sous-total HT</span><span>${euros(subtotal)}</span></div>
   <div class="row"><span>TVA (${taxRate}%)</span><span>${euros(taxAmount)}</span></div>
   <div class="row total"><span>Total TTC</span><span>${euros(total)}</span></div>
@@ -567,12 +607,15 @@ function InvoicesTab() {
         tax_rate: quote.tax_rate,
         tax_amount: quote.tax_amount,
         total: quote.total,
+        discount_type: quote.discount_type ?? "percent",
+        discount_value: quote.discount_value ?? 0,
+        discount_amount: quote.discount_amount ?? 0,
         currency: quote.currency,
         notes: quote.notes,
       }).select("id").single();
       if (error) throw error;
       // Copy items
-      const { data: items } = await supabase.from("invoice_items").select("description,quantity,unit_price,total,position").eq("invoice_id", quote.id);
+      const { data: items } = await supabase.from("invoice_items").select("description,quantity,unit_price,discount_percent,tax_rate,total,position").eq("invoice_id", quote.id);
       if (items && items.length > 0) {
         await supabase.from("invoice_items").insert(items.map((it: any) => ({ ...it, invoice_id: inv.id })));
       }
@@ -694,7 +737,7 @@ function InvoicesTab() {
     try {
       const { data: items } = await supabase
         .from("invoice_items")
-        .select("description,quantity,unit_price,total,position")
+        .select("description,quantity,unit_price,discount_percent,tax_rate,total,position")
         .eq("invoice_id", inv.id)
         .order("position");
       const label = inv.kind === "quote" ? "Devis" : inv.kind === "deposit" ? "Acompte" : "Facture";
@@ -902,7 +945,9 @@ function InvoiceEditor({
   const [dueDate, setDueDate] = useState<string>(invoice?.due_date ?? "");
   const [issueDate, setIssueDate] = useState<string>(invoice?.issue_date ?? new Date().toISOString().slice(0, 10));
   const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? settings?.default_tax_rate ?? 0));
-  const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
+  const [discountType, setDiscountType] = useState<string>(invoice?.discount_type ?? "percent");
+  const [discountValue, setDiscountValue] = useState<number>(Number(invoice?.discount_value ?? 0));
+  const [lines, setLines] = useState<LineDraft[]>([emptyLine(Number(invoice?.tax_rate ?? settings?.default_tax_rate ?? 0))]);
   const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(isNew);
@@ -915,7 +960,7 @@ function InvoiceEditor({
     (async () => {
       const { data: items } = await supabase
         .from("invoice_items")
-        .select("description,quantity,unit_price,position")
+        .select("description,quantity,unit_price,discount_percent,tax_rate,position")
         .eq("invoice_id", invoice.id)
         .order("position");
       if (items && items.length > 0) {
@@ -923,6 +968,8 @@ function InvoiceEditor({
           description: it.description,
           quantity: Number(it.quantity),
           unit_price: Number(it.unit_price),
+          discount_percent: Number(it.discount_percent ?? 0),
+          tax_rate: Number(it.tax_rate ?? invoice?.tax_rate ?? 0),
         })));
       }
       setLoaded(true);
@@ -930,15 +977,18 @@ function InvoiceEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const subtotal = lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.unit_price || 0), 0);
-  const taxAmount = subtotal * (Number(taxRate) / 100);
-  const total = subtotal + taxAmount;
+  const totals = computeTotals(lines, discountType, discountValue);
+  const { subtotal, taxAmount, total } = totals;
 
   function updateLine(idx: number, patch: Partial<LineDraft>) {
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
   }
   function addLine() {
-    setLines((prev) => [...prev, emptyLine()]);
+    setLines((prev) => [...prev, emptyLine(taxRate)]);
+  }
+  function applyTaxRateToAll(rate: number) {
+    setTaxRate(rate);
+    setLines((prev) => prev.map((l) => ({ ...l, tax_rate: rate })));
   }
   function removeLine(idx: number) {
     setLines((prev) => prev.filter((_, i) => i !== idx));
@@ -951,10 +1001,13 @@ function InvoiceEditor({
         kind: effectiveKind,
         client_id: clientId || null,
         status,
-        subtotal,
-        tax_rate: taxRate,
-        tax_amount: taxAmount,
-        total,
+        subtotal: totals.subtotal,
+        tax_rate: totals.effectiveTaxRate,
+        tax_amount: totals.taxAmount,
+        total: totals.total,
+        discount_type: discountType,
+        discount_value: discountValue,
+        discount_amount: totals.discountAmount,
         notes: notes || null,
         due_date: dueDate || null,
         issue_date: issueDate || new Date().toISOString().slice(0, 10),
@@ -978,7 +1031,9 @@ function InvoiceEditor({
             description: l.description,
             quantity: l.quantity,
             unit_price: l.unit_price,
-            total: Number(l.quantity) * Number(l.unit_price),
+            discount_percent: Number(l.discount_percent || 0),
+            tax_rate: Number(l.tax_rate || 0),
+            total: lineNet(l),
             position: i,
           })),
         );
@@ -1059,15 +1114,17 @@ function InvoiceEditor({
               </div>
               <div className="border border-border/60 rounded-md overflow-hidden">
                 <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
-                  <div className="col-span-6">Description</div>
+                  <div className="col-span-4">Description</div>
                   <div className="col-span-1 text-right">Qté</div>
                   <div className="col-span-2 text-right">PU HT</div>
-                  <div className="col-span-2 text-right">Total</div>
+                  <div className="col-span-1 text-right">Rem. %</div>
+                  <div className="col-span-1 text-right">TVA %</div>
+                  <div className="col-span-2 text-right">Total HT</div>
                   <div className="col-span-1"></div>
                 </div>
                 {lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-12 gap-2 px-3 py-2 border-t border-border/60 items-center">
-                    <div className="col-span-6">
+                    <div className="col-span-4">
                       <Input value={l.description} onChange={(e) => updateLine(i, { description: e.target.value })} placeholder="Description de la prestation…" />
                     </div>
                     <div className="col-span-1">
@@ -1076,7 +1133,18 @@ function InvoiceEditor({
                     <div className="col-span-2">
                       <Input type="number" step="0.01" value={l.unit_price} onChange={(e) => updateLine(i, { unit_price: Number(e.target.value) })} className="text-right" />
                     </div>
-                    <div className="col-span-2 text-right text-sm font-medium">{euros(Number(l.quantity) * Number(l.unit_price))}</div>
+                    <div className="col-span-1">
+                      <Input type="number" step="1" value={l.discount_percent} onChange={(e) => updateLine(i, { discount_percent: Number(e.target.value) })} className="text-right px-2" />
+                    </div>
+                    <div className="col-span-1">
+                      <Input type="number" step="0.1" value={l.tax_rate} onChange={(e) => updateLine(i, { tax_rate: Number(e.target.value) })} className="text-right px-2" />
+                    </div>
+                    <div className="col-span-2 text-right text-sm font-medium">
+                      {euros(lineNet(l))}
+                      {Number(l.discount_percent) > 0 && (
+                        <div className="text-[11px] text-muted-foreground line-through">{euros(lineGross(l))}</div>
+                      )}
+                    </div>
                     <div className="col-span-1 text-right">
                       <Button size="sm" variant="ghost" onClick={() => removeLine(i)} disabled={lines.length === 1}>
                         <Trash2 className="h-4 w-4 text-muted-foreground" />
@@ -1100,13 +1168,55 @@ function InvoiceEditor({
               </div>
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Total brut HT</span>
+                  <span>{euros(totals.gross)}</span>
+                </div>
+                {totals.lineDiscounts > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Remises lignes</span>
+                    <span>− {euros(totals.lineDiscounts)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-sm gap-2">
+                  <span className="text-muted-foreground">Remise globale</span>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={discountValue}
+                      onChange={(e) => setDiscountValue(Number(e.target.value))}
+                      className="w-24 h-8 text-right"
+                    />
+                    <select
+                      value={discountType}
+                      onChange={(e) => setDiscountType(e.target.value)}
+                      className="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
+                    >
+                      <option value="percent">%</option>
+                      <option value="amount">€</option>
+                    </select>
+                  </div>
+                </div>
+                {totals.globalDiscount > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Montant remise globale</span>
+                    <span>− {euros(totals.globalDiscount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Sous-total HT</span>
                   <span className="font-medium">{euros(subtotal)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm gap-2">
-                  <span className="text-muted-foreground">TVA</span>
+                  <span className="text-muted-foreground">TVA (toutes lignes)</span>
                   <div className="flex items-center gap-1">
-                    <Input type="number" step="0.1" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} className="w-20 h-8 text-right" />
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={taxRate}
+                      onChange={(e) => applyTaxRateToAll(Number(e.target.value))}
+                      className="w-20 h-8 text-right"
+                    />
                     <span className="text-muted-foreground">%</span>
                   </div>
                 </div>
@@ -1130,9 +1240,12 @@ function InvoiceEditor({
                     const inv = {
                         ...invoice,
                         subtotal,
-                        tax_rate: taxRate,
+                        tax_rate: totals.effectiveTaxRate,
                         tax_amount: taxAmount,
                         total,
+                        discount_type: discountType,
+                        discount_value: discountValue,
+                        discount_amount: totals.discountAmount,
                         notes,
                         due_date: dueDate,
                         issue_date: issueDate,
@@ -1142,6 +1255,8 @@ function InvoiceEditor({
                         description: l.description,
                         quantity: l.quantity,
                         unit_price: l.unit_price,
+                        discount_percent: l.discount_percent,
+                        tax_rate: l.tax_rate,
                     }));
                     const label = effectiveKind === "quote" ? "Devis" : "Facture";
                     setPreview({
@@ -1167,6 +1282,7 @@ function InvoiceEditor({
         <TimeImportDialog
           clientId={clientId}
           clientRate={Number(clients.find((c: any) => c.id === clientId)?.default_hourly_rate ?? 0)}
+          defaultTaxRate={taxRate}
           onClose={() => setTimeImport(false)}
           onImport={(newLines) => {
             setLines((prev) => {
