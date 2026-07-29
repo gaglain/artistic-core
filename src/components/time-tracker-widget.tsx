@@ -215,7 +215,7 @@ export function TimeTrackerWidget() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={taskId} onValueChange={setTaskId}>
+            <Select value={taskId || "none"} onValueChange={(v) => setTaskId(v === "none" ? "" : v)}>
               <SelectTrigger><SelectValue placeholder="Tâche (optionnel)" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Sans tâche</SelectItem>
