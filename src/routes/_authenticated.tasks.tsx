@@ -770,6 +770,8 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
       estimated_minutes: estMinutes > 0 ? estMinutes : null,
       hourly_rate: f.get("hourly_rate") ? Number(f.get("hourly_rate")) : null,
     };
+    if (patch.status === "recurring") patch.is_recurring = true;
+    patch.completed_at = patch.status === "done" ? task.completed_at ?? new Date().toISOString() : null;
     const { error } = await supabase.from("tasks").update(patch).eq("id", task.id);
     if (error) return toast.error(error.message);
     toast.success("Tâche mise à jour.");
