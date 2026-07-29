@@ -310,6 +310,9 @@ function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string 
   const taxRate = Number(inv.tax_rate ?? 0);
   const taxAmount = Number(inv.tax_amount ?? 0);
   const total = Number(inv.total ?? 0);
+  const discountAmount = Number(inv.discount_amount ?? 0);
+  const grossTotal = subtotal + discountAmount;
+  const hasDiscount = discountAmount > 0;
   const s = settings ?? {};
   const brandName = s.company_name || "Studio Gaglain";
   const brandLines: string[] = [];
@@ -344,7 +347,11 @@ function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string 
         <td>${escapeHtml(it.description)}</td>
         <td style="text-align:right">${Number(it.quantity).toLocaleString("fr-FR")}</td>
         <td style="text-align:right">${euros(Number(it.unit_price))}</td>
-        <td style="text-align:right">${euros(Number(it.quantity) * Number(it.unit_price))}</td>
+        <td style="text-align:right">${Number(it.discount_percent ?? 0) > 0 ? `${Number(it.discount_percent)} %` : "—"}</td>
+        <td style="text-align:right">${Number(it.tax_rate ?? 0).toLocaleString("fr-FR")} %</td>
+        <td style="text-align:right">${euros(
+          Number(it.quantity) * Number(it.unit_price) * (1 - Number(it.discount_percent ?? 0) / 100),
+        )}</td>
       </tr>`,
     )
     .join("");
@@ -410,10 +417,12 @@ function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string 
   </div>
 </div>
 <table class="items">
-  <thead><tr><th>Description</th><th style="text-align:right">Qté</th><th style="text-align:right">PU HT</th><th style="text-align:right">Total HT</th></tr></thead>
-  <tbody>${rows || `<tr><td colspan="4" style="color:#999;padding:24px 8px">Aucune ligne</td></tr>`}</tbody>
+  <thead><tr><th>Description</th><th style="text-align:right">Qté</th><th style="text-align:right">PU HT</th><th style="text-align:right">Remise</th><th style="text-align:right">TVA</th><th style="text-align:right">Total HT</th></tr></thead>
+  <tbody>${rows || `<tr><td colspan="6" style="color:#999;padding:24px 8px">Aucune ligne</td></tr>`}</tbody>
 </table>
 <div class="totals">
+  ${hasDiscount ? `<div class="row"><span>Total brut HT</span><span>${euros(grossTotal)}</span></div>
+  <div class="row"><span>Remises</span><span>− ${euros(discountAmount)}</span></div>` : ""}
   <div class="row"><span>Sous-total HT</span><span>${euros(subtotal)}</span></div>
   <div class="row"><span>TVA (${taxRate}%)</span><span>${euros(taxAmount)}</span></div>
   <div class="row total"><span>Total TTC</span><span>${euros(total)}</span></div>
