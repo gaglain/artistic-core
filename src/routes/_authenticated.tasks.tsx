@@ -46,8 +46,14 @@ export const Route = createFileRoute("/_authenticated/tasks")({
   component: TasksPage,
 });
 
-const STATUSES = ["todo", "in_progress", "review", "done"];
-const STATUS_LABEL: Record<string, string> = { todo: "À faire", in_progress: "En cours", review: "En revue", done: "Terminé" };
+const STATUSES = ["todo", "in_progress", "review", "recurring", "done"];
+const STATUS_LABEL: Record<string, string> = {
+  todo: "À faire",
+  in_progress: "En cours",
+  review: "En revue",
+  recurring: "Récurrent / Journalier",
+  done: "Terminé",
+};
 
 function totalMinutes(t: any): number {
   return (t.time_entries ?? []).reduce((s: number, e: any) => s + (e.minutes ?? 0), 0);
