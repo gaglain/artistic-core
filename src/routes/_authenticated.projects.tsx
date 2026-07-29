@@ -37,7 +37,7 @@ const projectsQuery = queryOptions({
 });
 const clientsListQuery = queryOptions({
   queryKey: ["clients-simple"],
-  queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [],
+  queryFn: async () => (await supabase.from("clients").select("id,name,default_hourly_rate").order("name")).data ?? [],
 });
 
 export const Route = createFileRoute("/_authenticated/projects")({
@@ -76,10 +76,15 @@ function ProjectsBoard() {
     const title = String(form.get("title") ?? "");
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
     const status = String(form.get("status") || "lead");
+    const clientId = String(form.get("client_id") || "") || null;
+    const rateRaw = String(form.get("default_hourly_rate") || "").trim();
+    const clientRate = clients.find((c: any) => c.id === clientId)?.default_hourly_rate ?? null;
+    const rate = rateRaw !== "" ? Number(rateRaw) : clientRate != null ? Number(clientRate) : null;
     const { error } = await supabase.from("projects").insert({
       title,
       slug,
-      client_id: String(form.get("client_id") || "") || null,
+      client_id: clientId,
+      default_hourly_rate: rate,
       activity_type: String(form.get("activity_type") || "") || null,
       status,
       brief: String(form.get("brief") || "") || null,
@@ -104,6 +109,7 @@ function ProjectsBoard() {
       client_id: String(form.get("client_id") || "") || null,
       activity_type: String(form.get("activity_type") || "") || null,
       status: nextStatus,
+      default_hourly_rate: String(form.get("default_hourly_rate") || "").trim() !== "" ? Number(form.get("default_hourly_rate")) : null,
       brief: String(form.get("brief") || "") || null,
     }).eq("id", editing.id);
     if (error) return toast.error(error.message);
@@ -180,6 +186,10 @@ function ProjectsBoard() {
                 </select>
               </div>
               <div><Label htmlFor="p-brief">Brief</Label><Textarea id="p-brief" name="brief" rows={4} /></div>
+              <div>
+                <Label htmlFor="p-rate">Tarif horaire (€/h)</Label>
+                <Input id="p-rate" name="default_hourly_rate" type="number" step="0.01" min="0" placeholder="Hérite du tarif client si vide" />
+              </div>
               <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">Créer</Button>
             </form>
           </DialogContent>
@@ -260,6 +270,17 @@ function ProjectsBoard() {
                 </select>
               </div>
               <div><Label>Brief</Label><Textarea name="brief" rows={4} defaultValue={editing.brief ?? ""} /></div>
+              <div>
+                <Label>Tarif horaire (€/h)</Label>
+                <Input
+                  name="default_hourly_rate"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  defaultValue={editing.default_hourly_rate != null ? String(editing.default_hourly_rate) : ""}
+                  placeholder="Hérite du tarif client si vide"
+                />
+              </div>
               <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
             </form>
           )}

@@ -13,7 +13,7 @@ const projectQuery = (id: string) =>
     queryKey: ["project-dashboard", id],
     queryFn: async () => {
       const [project, tasks, entries, invoices, expenses] = await Promise.all([
-        supabase.from("projects").select("*, client:clients(id,name)").eq("id", id).maybeSingle(),
+        supabase.from("projects").select("*, client:clients(id,name,default_hourly_rate)").eq("id", id).maybeSingle(),
         supabase.from("tasks").select("*").eq("project_id", id).order("due_date", { ascending: true }),
         supabase.from("task_time_entries").select("*").eq("project_id", id),
         supabase.from("invoices").select("id,number,kind,status,total,issue_date").eq("project_id", id),
@@ -94,7 +94,7 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
   const lateTasks = data.tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== "done").length;
   const billed = data.invoices.filter((i: any) => i.kind === "invoice").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
   const spent = data.expenses.reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
-  const rate = Number(p.default_hourly_rate || 0);
+  const rate = Number(p.default_hourly_rate ?? p.client?.default_hourly_rate ?? 0);
   const timeValue = rate > 0 ? (totalMinutes / 60) * rate : null;
 
   const byTask = new Map<string, number>();
