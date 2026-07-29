@@ -517,6 +517,7 @@ function InvoicesTab() {
   const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
+  const [timeImport, setTimeImport] = useState(false);
   const doSend = useServerFn(sendInvoiceEmail);
   const doPaid = useServerFn(markInvoicePaid);
 
@@ -1041,7 +1042,19 @@ function InvoiceEditor({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <Label>Lignes</Label>
-                <Button size="sm" variant="ghost" onClick={addLine}><Plus className="h-3.5 w-3.5 mr-1" /> Ajouter</Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      if (!clientId) { toast.error("Sélectionnez d'abord un client."); return; }
+                      setTimeImport(true);
+                    }}
+                  >
+                    <Timer className="h-3.5 w-3.5 mr-1" /> Importer le temps
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={addLine}><Plus className="h-3.5 w-3.5 mr-1" /> Ajouter</Button>
+                </div>
               </div>
               <div className="border border-border/60 rounded-md overflow-hidden">
                 <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
