@@ -734,7 +734,7 @@ function InvoicesTab() {
     try {
       const { data: items } = await supabase
         .from("invoice_items")
-        .select("description,quantity,unit_price,total,position")
+        .select("description,quantity,unit_price,discount_percent,tax_rate,total,position")
         .eq("invoice_id", inv.id)
         .order("position");
       const label = inv.kind === "quote" ? "Devis" : inv.kind === "deposit" ? "Acompte" : "Facture";
