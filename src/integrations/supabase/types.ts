@@ -220,6 +220,7 @@ export type Database = {
           company_id: string | null
           created_at: string
           created_by: string | null
+          default_hourly_rate: number | null
           iban: string | null
           id: string
           legal_name: string | null
@@ -254,6 +255,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           created_by?: string | null
+          default_hourly_rate?: number | null
           iban?: string | null
           id?: string
           legal_name?: string | null
@@ -288,6 +290,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           created_by?: string | null
+          default_hourly_rate?: number | null
           iban?: string | null
           id?: string
           legal_name?: string | null
