@@ -270,6 +270,17 @@ function ProjectsBoard() {
                 </select>
               </div>
               <div><Label>Brief</Label><Textarea name="brief" rows={4} defaultValue={editing.brief ?? ""} /></div>
+              <div>
+                <Label>Tarif horaire (€/h)</Label>
+                <Input
+                  name="default_hourly_rate"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  defaultValue={editing.default_hourly_rate != null ? String(editing.default_hourly_rate) : ""}
+                  placeholder="Hérite du tarif client si vide"
+                />
+              </div>
               <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
             </form>
           )}
