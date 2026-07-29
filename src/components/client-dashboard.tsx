@@ -1,0 +1,176 @@
+import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Link } from "@tanstack/react-router";
+import { Briefcase, ListTodo, Receipt, Timer } from "lucide-react";
+
+function euros(n: number) {
+  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+}
+function formatMinutes(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h > 0 ? `${h} h ${String(m).padStart(2, "0")}` : `${m} min`;
+}
+
+export const clientDashboardQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["client-dashboard", id],
+    queryFn: async () => {
+      const [projects, tasks, entries, invoices, opportunities] = await Promise.all([
+        supabase.from("projects").select("id,title,status,activity_type,due_date").eq("client_id", id).order("created_at", { ascending: false }),
+        supabase.from("tasks").select("id,title,status,priority,due_date,project_id").eq("client_id", id),
+        supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id").eq("client_id", id),
+        supabase.from("invoices").select("id,number,kind,status,total,issue_date").eq("client_id", id).order("issue_date", { ascending: false }),
+        supabase.from("opportunities").select("id,title,stage,amount").eq("client_id", id),
+      ]);
+      const projectIds = (projects.data ?? []).map((p: any) => p.id);
+      let projectTasks: any[] = [];
+      let projectEntries: any[] = [];
+      if (projectIds.length) {
+        const [t, e] = await Promise.all([
+          supabase.from("tasks").select("id,title,status,priority,due_date,project_id").in("project_id", projectIds),
+          supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id").in("project_id", projectIds),
+        ]);
+        projectTasks = t.data ?? [];
+        projectEntries = e.data ?? [];
+      }
+      const taskMap = new Map<string, any>();
+      for (const t of [...(tasks.data ?? []), ...projectTasks]) taskMap.set(t.id, t);
+      const dedupEntries = [...(entries.data ?? []), ...projectEntries.filter((e: any) => e.client_id !== id)];
+      return {
+        projects: projects.data ?? [],
+        tasks: [...taskMap.values()],
+        entries: dedupEntries,
+        invoices: invoices.data ?? [],
+        opportunities: opportunities.data ?? [],
+      };
+    },
+  });
+
+export function ClientDashboard({ id }: { id: string }) {
+  const { data } = useSuspenseQuery(clientDashboardQuery(id));
+
+  const totalMinutes = data.entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0);
+  const doneTasks = data.tasks.filter((t: any) => t.status === "done").length;
+  const lateTasks = data.tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== "done").length;
+  const activeProjects = data.projects.filter((p: any) => !["archived", "published"].includes(p.status)).length;
+  const billed = data.invoices.filter((i: any) => i.kind === "invoice").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
+  const collected = data.invoices.filter((i: any) => i.status === "paid").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
+  const pipeline = data.opportunities.filter((o: any) => !["won", "lost"].includes(o.stage)).reduce((s: number, o: any) => s + Number(o.amount || 0), 0);
+
+  const minutesByProject = new Map<string, number>();
+  for (const e of data.entries as any[]) {
+    const key = e.project_id ?? "__none__";
+    minutesByProject.set(key, (minutesByProject.get(key) ?? 0) + Number(e.minutes || 0));
+  }
+
+  const kpis = [
+    { label: "Projets actifs", value: `${activeProjects}/${data.projects.length}`, icon: Briefcase },
+    { label: "Tâches terminées", value: `${doneTasks}/${data.tasks.length}`, icon: ListTodo },
+    { label: "Temps passé", value: formatMinutes(totalMinutes), icon: Timer },
+    { label: "CA facturé", value: euros(billed), icon: Receipt },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpis.map((k) => (
+          <Card key={k.label}>
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between text-muted-foreground text-xs uppercase tracking-wider mb-3">
+                <span>{k.label}</span>
+                <k.icon className="h-4 w-4" />
+              </div>
+              <div className="font-serif text-2xl md:text-3xl">{k.value}</div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card>
+        <CardContent className="p-5 grid sm:grid-cols-3 gap-4 text-sm">
+          <div><div className="text-muted-foreground text-xs uppercase tracking-wider">CA encaissé</div><div className="font-serif text-2xl">{euros(collected)}</div></div>
+          <div><div className="text-muted-foreground text-xs uppercase tracking-wider">Pipeline</div><div className="font-serif text-2xl">{euros(pipeline)}</div></div>
+          <div><div className="text-muted-foreground text-xs uppercase tracking-wider">Tâches en retard</div><div className="font-serif text-2xl">{lateTasks}</div></div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="font-serif">Projets & temps passé</CardTitle></CardHeader>
+        <CardContent>
+          {data.projects.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Aucun projet pour ce client.</p>
+          ) : (
+            <ul className="divide-y divide-border/60">
+              {data.projects.map((p: any) => {
+                const pTasks = data.tasks.filter((t: any) => t.project_id === p.id);
+                return (
+                  <li key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div className="min-w-0">
+                      <Link to="/projects/$id" params={{ id: p.id }} className="hover:text-accent underline-offset-4 hover:underline">{p.title}</Link>
+                      <div className="text-xs text-muted-foreground">
+                        {pTasks.filter((t: any) => t.status === "done").length}/{pTasks.length} tâches · {p.activity_type ?? "—"}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-xs text-muted-foreground">{formatMinutes(minutesByProject.get(p.id) ?? 0)}</span>
+                      <Badge variant="secondary">{p.status}</Badge>
+                    </div>
+                  </li>
+                );
+              })}
+              {minutesByProject.get("__none__") ? (
+                <li className="py-3 flex items-center justify-between text-sm text-muted-foreground">
+                  <span>Temps hors projet</span>
+                  <span>{formatMinutes(minutesByProject.get("__none__")!)}</span>
+                </li>
+              ) : null}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader><CardTitle className="font-serif">Tâches en cours</CardTitle></CardHeader>
+          <CardContent>
+            {data.tasks.filter((t: any) => t.status !== "done").length === 0 ? (
+              <p className="text-sm text-muted-foreground">Aucune tâche en cours.</p>
+            ) : (
+              <ul className="divide-y divide-border/60">
+                {data.tasks.filter((t: any) => t.status !== "done").slice(0, 12).map((t: any) => (
+                  <li key={t.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate">{t.title}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {t.due_date ? new Date(t.due_date).toLocaleDateString("fr-FR") : "—"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle className="font-serif">Devis & factures</CardTitle></CardHeader>
+          <CardContent>
+            {data.invoices.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Aucun document de facturation.</p>
+            ) : (
+              <ul className="divide-y divide-border/60">
+                {data.invoices.slice(0, 12).map((i: any) => (
+                  <li key={i.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate">{i.kind === "quote" ? "Devis" : "Facture"} {i.number ?? "—"}</span>
+                    <span className="flex items-center gap-2 shrink-0"><Badge variant="secondary">{i.status}</Badge>{euros(Number(i.total || 0))}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
