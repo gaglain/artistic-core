@@ -5,6 +5,7 @@ import { Bell, CheckCheck, Mail, ListChecks, CalendarClock } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
+import { setAppBadge } from "@/lib/app-badge";
 
 const ICONS: Record<string, any> = { email: Mail, task: ListChecks, meeting: CalendarClock };
 
@@ -36,6 +37,11 @@ export function NotificationBell() {
   }, [qc]);
 
   const unread = data.filter((n: any) => !n.is_read).length;
+
+  // Force la pastille rouge sur l'icône (iOS / Android / desktop) selon les non-lus.
+  useEffect(() => {
+    setAppBadge(unread);
+  }, [unread]);
 
   async function markAllRead() {
     await supabase.from("notifications").update({ is_read: true }).eq("is_read", false);

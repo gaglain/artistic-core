@@ -6,6 +6,7 @@ import { NotificationBell } from "@/components/notification-bell";
 import { InboxBell } from "@/components/inbox-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TimeTrackerWidget } from "@/components/time-tracker-widget";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -20,6 +21,15 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
+  // Enregistre le service worker de notifications au démarrage pour que la
+  // pastille (badge) reste synchronisée même app fermée.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker
+      .register("/firebase-messaging-sw.js", { scope: "/" })
+      .catch(() => {});
+  }, []);
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
