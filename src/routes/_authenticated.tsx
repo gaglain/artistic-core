@@ -18,7 +18,12 @@ export const Route = createFileRoute("/_authenticated")({
     if (session?.user) {
       return { user: session.user };
     }
-    // Pas de session locale → vérification réseau (cas d'un lien de connexion).
+    // Pas de session en mémoire/localStorage : tenter un rafraîchissement via
+    // le refresh token persisté (cas du redémarrage à froid de la PWA).
+    const { data: refreshed } = await supabase.auth.refreshSession();
+    if (refreshed.session?.user) {
+      return { user: refreshed.session.user };
+    }
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) {
       throw redirect({ to: "/auth", search: { redirect: location.href } });

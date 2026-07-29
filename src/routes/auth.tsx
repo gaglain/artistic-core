@@ -22,19 +22,40 @@ function AuthPage() {
   const navigate = useNavigate();
   const { redirect } = useSearch({ from: "/auth" });
 
+  const [checking, setChecking] = useState(true);
+
   useEffect(() => {
     let cancelled = false;
-    // getSession() lit le localStorage : redirection immédiate au lancement de
-    // la PWA si la session est encore valide, sans dépendre du réseau.
-    supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled && data.session?.user) {
+    (async () => {
+      // getSession() lit le localStorage : redirection immédiate au lancement
+      // de la PWA si la session est encore valide, sans dépendre du réseau.
+      const { data } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (data.session?.user) {
         navigate({ to: redirect ?? "/dashboard", replace: true });
+        return;
       }
-    });
+      // Sinon, tenter un rafraîchissement avec le refresh token persisté.
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      if (cancelled) return;
+      if (refreshed.session?.user) {
+        navigate({ to: redirect ?? "/dashboard", replace: true });
+        return;
+      }
+      setChecking(false);
+    })();
     return () => {
       cancelled = true;
     };
   }, [navigate, redirect]);
+
+  if (checking) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <span className="text-sm text-muted-foreground animate-pulse">Connexion…</span>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4 py-12">
