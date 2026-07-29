@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Download, Trash2, FileText, ArrowRightCircle, Printer } from "lucide-react";
+import { Plus, Download, Trash2, FileText, ArrowRightCircle, Printer, Timer } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -25,7 +25,7 @@ const expensesQuery = queryOptions({
 });
 const clientsListQuery = queryOptions({
   queryKey: ["clients-simple"],
-  queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [],
+  queryFn: async () => (await supabase.from("clients").select("id,name,default_hourly_rate").order("name")).data ?? [],
 });
 const billingSettingsQuery = queryOptions({
   queryKey: ["billing-settings"],
@@ -82,6 +82,185 @@ const STATUS_TONE: Record<string, string> = {
 
 type LineDraft = { description: string; quantity: number; unit_price: number };
 const emptyLine = (): LineDraft => ({ description: "", quantity: 1, unit_price: 0 });
+
+type TimeGroup = {
+  key: string;
+  label: string;
+  minutes: number;
+  rate: number;
+  selected: boolean;
+};
+
+function TimeImportDialog({
+  clientId,
+  clientRate,
+  onImport,
+  onClose,
+}: {
+  clientId: string;
+  clientRate: number;
+  onImport: (lines: LineDraft[]) => void;
+  onClose: () => void;
+}) {
+  const [from, setFrom] = useState<string>("");
+  const [to, setTo] = useState<string>("");
+  const [groups, setGroups] = useState<TimeGroup[] | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const { data: projects } = await supabase
+        .from("projects")
+        .select("id,title,default_hourly_rate")
+        .eq("client_id", clientId);
+      const projectIds = (projects ?? []).map((p: any) => p.id);
+
+      let query = supabase
+        .from("task_time_entries")
+        .select("minutes,occurred_on,project_id,client_id");
+      query = projectIds.length > 0
+        ? query.or(`client_id.eq.${clientId},project_id.in.(${projectIds.join(",")})`)
+        : query.eq("client_id", clientId);
+      if (from) query = query.gte("occurred_on", from);
+      if (to) query = query.lte("occurred_on", to);
+      const { data: entries, error } = await query;
+      if (error) throw error;
+
+      const byProject = new Map<string, number>();
+      for (const e of entries ?? []) {
+        const key = (e as any).project_id ?? "none";
+        byProject.set(key, (byProject.get(key) ?? 0) + Number((e as any).minutes || 0));
+      }
+      const result: TimeGroup[] = [...byProject.entries()]
+        .filter(([, m]) => m > 0)
+        .map(([key, minutes]) => {
+          const project = (projects ?? []).find((p: any) => p.id === key);
+          const rate = Number(project?.default_hourly_rate ?? clientRate ?? 0);
+          return {
+            key,
+            label: project ? `Prestations — ${project.title}` : "Prestations (hors projet)",
+            minutes,
+            rate,
+            selected: true,
+          };
+        })
+        .sort((a, b) => b.minutes - a.minutes);
+      setGroups(result);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erreur lors du chargement du temps.");
+      setGroups([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const selected = (groups ?? []).filter((g) => g.selected);
+  const totalAmount = selected.reduce((s, g) => s + (g.minutes / 60) * g.rate, 0);
+
+  function confirm() {
+    const lines: LineDraft[] = selected.map((g) => {
+      const hours = Math.round((g.minutes / 60) * 100) / 100;
+      return {
+        description: `${g.label} — ${hours.toLocaleString("fr-FR")} h`,
+        quantity: hours,
+        unit_price: g.rate,
+      };
+    });
+    if (lines.length === 0) {
+      toast.error("Aucune ligne sélectionnée.");
+      return;
+    }
+    onImport(lines);
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-serif text-xl">Importer le temps passé</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="grid sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <Label>Du</Label>
+              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </div>
+            <div>
+              <Label>Au</Label>
+              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            </div>
+            <Button variant="secondary" onClick={load} disabled={loading}>
+              {loading ? "Chargement…" : "Actualiser"}
+            </Button>
+          </div>
+
+          {groups === null || loading ? (
+            <div className="py-8 text-center text-muted-foreground text-sm">Chargement…</div>
+          ) : groups.length === 0 ? (
+            <div className="py-8 text-center text-muted-foreground text-sm">
+              Aucun temps enregistré pour ce client sur cette période.
+            </div>
+          ) : (
+            <div className="border border-border/60 rounded-md overflow-hidden">
+              <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
+                <div className="col-span-5">Poste</div>
+                <div className="col-span-2 text-right">Heures</div>
+                <div className="col-span-2 text-right">Taux €/h</div>
+                <div className="col-span-3 text-right">Valorisé</div>
+              </div>
+              {groups.map((g, i) => {
+                const hours = Math.round((g.minutes / 60) * 100) / 100;
+                return (
+                  <div key={g.key} className="grid grid-cols-12 gap-2 px-3 py-2 border-t border-border/60 items-center">
+                    <label className="col-span-5 flex items-center gap-2 text-sm cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={g.selected}
+                        onChange={(e) =>
+                          setGroups((prev) => (prev ?? []).map((x, xi) => (xi === i ? { ...x, selected: e.target.checked } : x)))
+                        }
+                      />
+                      <span className="truncate">{g.label}</span>
+                    </label>
+                    <div className="col-span-2 text-right text-sm">{hours.toLocaleString("fr-FR")} h</div>
+                    <div className="col-span-2">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={g.rate}
+                        onChange={(e) =>
+                          setGroups((prev) => (prev ?? []).map((x, xi) => (xi === i ? { ...x, rate: Number(e.target.value) } : x)))
+                        }
+                        className="text-right h-8"
+                      />
+                    </div>
+                    <div className="col-span-3 text-right text-sm font-medium">{euros(hours * g.rate)}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-sm text-muted-foreground">
+              Total valorisé : <span className="font-medium text-foreground">{euros(totalAmount)}</span>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={onClose}>Annuler</Button>
+              <Button onClick={confirm} disabled={selected.length === 0}>Ajouter aux lignes</Button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function escapeHtml(s: string): string {
   return String(s ?? "")
@@ -338,6 +517,7 @@ function InvoicesTab() {
   const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
+
   const doSend = useServerFn(sendInvoiceEmail);
   const doPaid = useServerFn(markInvoicePaid);
 
@@ -729,6 +909,7 @@ function InvoiceEditor({
   const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
 
   // Load existing lines
+  const [timeImport, setTimeImport] = useState(false);
   useEffect(() => {
     if (!invoice) return;
     (async () => {
@@ -862,7 +1043,19 @@ function InvoiceEditor({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <Label>Lignes</Label>
-                <Button size="sm" variant="ghost" onClick={addLine}><Plus className="h-3.5 w-3.5 mr-1" /> Ajouter</Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      if (!clientId) { toast.error("Sélectionnez d'abord un client."); return; }
+                      setTimeImport(true);
+                    }}
+                  >
+                    <Timer className="h-3.5 w-3.5 mr-1" /> Importer le temps
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={addLine}><Plus className="h-3.5 w-3.5 mr-1" /> Ajouter</Button>
+                </div>
               </div>
               <div className="border border-border/60 rounded-md overflow-hidden">
                 <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-secondary/50 text-xs uppercase tracking-wider text-muted-foreground">
@@ -969,6 +1162,21 @@ function InvoiceEditor({
       </DialogContent>
       {preview && (
         <PdfPreviewDialog html={preview.html} title={preview.title} onClose={() => setPreview(null)} />
+      )}
+      {timeImport && (
+        <TimeImportDialog
+          clientId={clientId}
+          clientRate={Number(clients.find((c: any) => c.id === clientId)?.default_hourly_rate ?? 0)}
+          onClose={() => setTimeImport(false)}
+          onImport={(newLines) => {
+            setLines((prev) => {
+              const kept = prev.filter((l) => l.description.trim().length > 0);
+              return [...kept, ...newLines];
+            });
+            setTimeImport(false);
+            toast.success("Lignes de temps ajoutées.");
+          }}
+        />
       )}
     </Dialog>
   );
