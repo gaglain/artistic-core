@@ -909,6 +909,7 @@ function InvoiceEditor({
   const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
 
   // Load existing lines
+  const [timeImport, setTimeImport] = useState(false);
   useEffect(() => {
     if (!invoice) return;
     (async () => {
