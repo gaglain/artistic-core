@@ -6,11 +6,15 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 
 const STORAGE_KEY = "time-tracker-state-v1";
 
 type Running = {
-  taskId: string;
+  taskId: string | null;
+  projectId: string | null;
+  clientId: string | null;
+  label: string;
   startedAt: number; // epoch ms of current segment start (null if paused)
   accumulatedMs: number;
   paused: boolean;
@@ -30,6 +34,7 @@ export function TimeTrackerWidget() {
   const [clientId, setClientId] = useState<string>("all");
   const [projectId, setProjectId] = useState<string>("all");
   const [taskId, setTaskId] = useState<string>("");
+  const [label, setLabel] = useState<string>("");
   const [running, setRunning] = useState<Running | null>(null);
   const [, setTick] = useState(0);
   const hydrated = useRef(false);
@@ -63,9 +68,10 @@ export function TimeTrackerWidget() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const s = JSON.parse(raw) as Running;
-        if (s?.taskId) {
+        if (s && typeof s.startedAt === "number") {
           setRunning(s);
-          setTaskId(s.taskId);
+          setTaskId(s.taskId ?? "");
+          setLabel(s.label ?? "");
           setOpen(true);
         }
       }
@@ -104,11 +110,24 @@ export function TimeTrackerWidget() {
   );
 
   const activeTask = tasks.find((t: any) => t.id === (running?.taskId ?? taskId));
+  const activeProject = projects.find((p: any) => p.id === (running?.projectId ?? projectId));
+  const activeClient = clients.find((c: any) => c.id === (running?.clientId ?? clientId));
+  const activeLabel =
+    running?.taskId
+      ? activeTask?.title ?? "Tâche"
+      : running?.label || activeProject?.title || activeClient?.name || "Temps libre";
   const elapsed = running ? running.accumulatedMs + (running.paused ? 0 : Date.now() - running.startedAt) : 0;
 
   function start() {
-    if (!taskId) return toast.error("Choisis une tâche.");
-    setRunning({ taskId, startedAt: Date.now(), accumulatedMs: 0, paused: false });
+    setRunning({
+      taskId: taskId || null,
+      projectId: projectId !== "all" ? projectId : null,
+      clientId: clientId !== "all" ? clientId : null,
+      label: label.trim(),
+      startedAt: Date.now(),
+      accumulatedMs: 0,
+      paused: false,
+    });
   }
 
   function togglePause() {
@@ -123,7 +142,7 @@ export function TimeTrackerWidget() {
     if (!running) return;
     const totalMs = running.accumulatedMs + (running.paused ? 0 : Date.now() - running.startedAt);
     const minutes = Math.round(totalMs / 60000);
-    const taskRef = running.taskId;
+    const snapshot = running;
     setRunning(null);
     if (minutes < 1) {
       toast.info("Moins d'une minute : rien enregistré.");
@@ -131,14 +150,18 @@ export function TimeTrackerWidget() {
     }
     const { data: userData } = await supabase.auth.getUser();
     const { error } = await supabase.from("task_time_entries").insert({
-      task_id: taskRef,
+      task_id: snapshot.taskId,
+      project_id: snapshot.projectId,
+      client_id: snapshot.clientId,
+      label: snapshot.label || null,
       user_id: userData.user?.id ?? null,
       minutes,
       occurred_on: new Date().toISOString().slice(0, 10),
-      note: "Chronomètre",
+      note: snapshot.label ? `Chronomètre — ${snapshot.label}` : "Chronomètre",
     });
     if (error) return toast.error(error.message);
     toast.success(`${minutes} min enregistrées.`);
+    setLabel("");
     qc.invalidateQueries({ queryKey: ["tasks"] });
   }
 
@@ -170,7 +193,7 @@ export function TimeTrackerWidget() {
         {running ? (
           <div>
             <div className="font-serif text-3xl tabular-nums">{fmt(elapsed)}</div>
-            <div className="text-sm text-muted-foreground truncate">{activeTask?.title ?? "Tâche"}</div>
+            <div className="text-sm text-muted-foreground truncate">{activeLabel}</div>
           </div>
         ) : (
           <>
@@ -192,11 +215,12 @@ export function TimeTrackerWidget() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={taskId} onValueChange={setTaskId}>
-              <SelectTrigger><SelectValue placeholder="Tâche" /></SelectTrigger>
+            <Select value={taskId || "none"} onValueChange={(v) => setTaskId(v === "none" ? "" : v)}>
+              <SelectTrigger><SelectValue placeholder="Tâche (optionnel)" /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="none">Sans tâche</SelectItem>
                 {filteredTasks.length === 0 ? (
-                  <SelectItem value="none" disabled>Aucune tâche</SelectItem>
+                  <SelectItem value="empty" disabled>Aucune tâche</SelectItem>
                 ) : (
                   filteredTasks.map((t: any) => (
                     <SelectItem key={t.id} value={t.id}>{t.title}</SelectItem>
@@ -204,6 +228,11 @@ export function TimeTrackerWidget() {
                 )}
               </SelectContent>
             </Select>
+            <Input
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="Libellé (optionnel)"
+            />
           </>
         )}
 
@@ -219,7 +248,7 @@ export function TimeTrackerWidget() {
               </Button>
             </>
           ) : (
-            <Button size="sm" className="w-full" onClick={start} disabled={!taskId}>
+            <Button size="sm" className="w-full" onClick={start}>
               <Play className="h-4 w-4 mr-1" /> Démarrer
             </Button>
           )}
