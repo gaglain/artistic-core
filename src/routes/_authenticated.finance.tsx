@@ -933,7 +933,9 @@ function InvoiceEditor({
   const [dueDate, setDueDate] = useState<string>(invoice?.due_date ?? "");
   const [issueDate, setIssueDate] = useState<string>(invoice?.issue_date ?? new Date().toISOString().slice(0, 10));
   const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? settings?.default_tax_rate ?? 0));
-  const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
+  const [discountType, setDiscountType] = useState<string>(invoice?.discount_type ?? "percent");
+  const [discountValue, setDiscountValue] = useState<number>(Number(invoice?.discount_value ?? 0));
+  const [lines, setLines] = useState<LineDraft[]>([emptyLine(Number(invoice?.tax_rate ?? settings?.default_tax_rate ?? 0))]);
   const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(isNew);
@@ -946,7 +948,7 @@ function InvoiceEditor({
     (async () => {
       const { data: items } = await supabase
         .from("invoice_items")
-        .select("description,quantity,unit_price,position")
+        .select("description,quantity,unit_price,discount_percent,tax_rate,position")
         .eq("invoice_id", invoice.id)
         .order("position");
       if (items && items.length > 0) {
@@ -954,6 +956,8 @@ function InvoiceEditor({
           description: it.description,
           quantity: Number(it.quantity),
           unit_price: Number(it.unit_price),
+          discount_percent: Number(it.discount_percent ?? 0),
+          tax_rate: Number(it.tax_rate ?? invoice?.tax_rate ?? 0),
         })));
       }
       setLoaded(true);
@@ -961,15 +965,18 @@ function InvoiceEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const subtotal = lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.unit_price || 0), 0);
-  const taxAmount = subtotal * (Number(taxRate) / 100);
-  const total = subtotal + taxAmount;
+  const totals = computeTotals(lines, discountType, discountValue);
+  const { subtotal, taxAmount, total } = totals;
 
   function updateLine(idx: number, patch: Partial<LineDraft>) {
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
   }
   function addLine() {
-    setLines((prev) => [...prev, emptyLine()]);
+    setLines((prev) => [...prev, emptyLine(taxRate)]);
+  }
+  function applyTaxRateToAll(rate: number) {
+    setTaxRate(rate);
+    setLines((prev) => prev.map((l) => ({ ...l, tax_rate: rate })));
   }
   function removeLine(idx: number) {
     setLines((prev) => prev.filter((_, i) => i !== idx));
@@ -982,10 +989,13 @@ function InvoiceEditor({
         kind: effectiveKind,
         client_id: clientId || null,
         status,
-        subtotal,
-        tax_rate: taxRate,
-        tax_amount: taxAmount,
-        total,
+        subtotal: totals.subtotal,
+        tax_rate: totals.effectiveTaxRate,
+        tax_amount: totals.taxAmount,
+        total: totals.total,
+        discount_type: discountType,
+        discount_value: discountValue,
+        discount_amount: totals.discountAmount,
         notes: notes || null,
         due_date: dueDate || null,
         issue_date: issueDate || new Date().toISOString().slice(0, 10),
