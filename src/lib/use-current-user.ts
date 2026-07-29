@@ -33,7 +33,15 @@ export function useCurrentUser(): CurrentUser {
       if (mounted) setState({ user, roles, isStaff, loading: false });
     }
 
-    supabase.auth.getUser().then(({ data }) => load(data.user));
+    // Session locale (localStorage) en priorité pour rester connecté au
+    // lancement de la PWA même sans réseau immédiat.
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) {
+        void load(data.session.user);
+        return;
+      }
+      void supabase.auth.getUser().then(({ data: userData }) => load(userData.user));
+    });
 
     const {
       data: { subscription },
