@@ -42,7 +42,7 @@ self.addEventListener("message", (event) => {
         data: payload.data || {},
       };
       const fromServer = Number(payload.data?.badge);
-      applyBadge(Number.isFinite(fromServer) && fromServer > 0 ? fromServer : badgeCount + 1);
+      applyBadge(Number.isFinite(fromServer) ? fromServer : badgeCount + 1);
       self.registration.showNotification(title, options);
     });
   } catch (e) {
