@@ -517,7 +517,7 @@ function InvoicesTab() {
   const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
-  const [timeImport, setTimeImport] = useState(false);
+
   const doSend = useServerFn(sendInvoiceEmail);
   const doPaid = useServerFn(markInvoicePaid);
 
