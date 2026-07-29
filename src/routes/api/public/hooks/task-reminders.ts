@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/public/hooks/task-reminders")({
           .in("kind", ["task_due_soon", "task_due"]);
         const already = new Set((existing ?? []).map((n) => `${n.kind}|${n.link ?? ""}`));
 
-        const { sendPushToTokens } = await import("@/lib/fcm.server");
+        const { sendPushToUsers } = await import("@/lib/fcm.server");
 
         let sent = 0;
         for (const t of tasks as any[]) {
@@ -72,22 +72,9 @@ export const Route = createFileRoute("/api/public/hooks/task-reminders")({
           );
           already.add(`${kind}|${link}`);
 
-          const { data: subs } = await supabaseAdmin
-            .from("push_subscriptions")
-            .select("token")
-            .in("user_id", recipients);
-          const tokens = (subs ?? []).map((s) => s.token);
-          if (tokens.length === 0) continue;
-
           try {
-            const result = await sendPushToTokens(tokens, { title, body, link });
+            const result = await sendPushToUsers(recipients, { title, body, link });
             sent += result.sent;
-            if (result.invalidTokens.length > 0) {
-              await supabaseAdmin
-                .from("push_subscriptions")
-                .delete()
-                .in("token", result.invalidTokens);
-            }
           } catch (e) {
             console.error("Push échéance tâche échoué", t.id, e);
           }
