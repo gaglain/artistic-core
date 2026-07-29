@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Globe, Pencil, Trash2 } from "lucide-react";
+import { Plus, Globe, Pencil, Trash2, LayoutDashboard } from "lucide-react";
 import { useState, Suspense } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -207,6 +207,11 @@ function ProjectsBoard() {
                   </div>
                 </div>
                 <div className="flex gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/projects/$id" params={{ id: p.id }}>
+                      <LayoutDashboard className="h-4 w-4 mr-1" /> Tableau de bord
+                    </Link>
+                  </Button>
                   {["validated", "invoiced", "delivered"].includes(p.status) && !p.is_public && (
                     <Button size="sm" variant="outline" onClick={() => publish(p)}>
                       <Globe className="h-4 w-4 mr-1" /> Publier
