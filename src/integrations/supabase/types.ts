@@ -716,28 +716,34 @@ export type Database = {
       invoice_items: {
         Row: {
           description: string
+          discount_percent: number
           id: string
           invoice_id: string
           position: number
           quantity: number
+          tax_rate: number
           total: number
           unit_price: number
         }
         Insert: {
           description: string
+          discount_percent?: number
           id?: string
           invoice_id: string
           position?: number
           quantity?: number
+          tax_rate?: number
           total?: number
           unit_price?: number
         }
         Update: {
           description?: string
+          discount_percent?: number
           id?: string
           invoice_id?: string
           position?: number
           quantity?: number
+          tax_rate?: number
           total?: number
           unit_price?: number
         }
@@ -757,6 +763,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           currency: string
+          discount_amount: number
+          discount_type: string
+          discount_value: number
           due_date: string | null
           external_ref: string | null
           id: string
@@ -778,6 +787,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency?: string
+          discount_amount?: number
+          discount_type?: string
+          discount_value?: number
           due_date?: string | null
           external_ref?: string | null
           id?: string
@@ -799,6 +811,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency?: string
+          discount_amount?: number
+          discount_type?: string
+          discount_value?: number
           due_date?: string | null
           external_ref?: string | null
           id?: string
