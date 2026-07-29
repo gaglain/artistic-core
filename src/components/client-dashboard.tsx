@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@tanstack/react-router";
 import { Briefcase, ListTodo, Receipt, Timer } from "lucide-react";
+import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 
 function euros(n: number) {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
@@ -51,8 +52,20 @@ export const clientDashboardQuery = (id: string) =>
 
 export function ClientDashboard({ id }: { id: string }) {
   const { data } = useSuspenseQuery(clientDashboardQuery(id));
+  const { timer, elapsedMs, elapsedMinutes } = useActiveTimer();
+  const projectIds = new Set(data.projects.map((p: any) => p.id));
+  const taskIds = new Set(data.tasks.map((t: any) => t.id));
+  const timerHere =
+    timer &&
+    (timer.clientId === id ||
+      (timer.projectId && projectIds.has(timer.projectId)) ||
+      (timer.taskId && taskIds.has(timer.taskId)))
+      ? timer
+      : null;
+  const liveMinutes = timerHere ? elapsedMinutes : 0;
 
-  const totalMinutes = data.entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0);
+  const totalMinutes =
+    data.entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0) + liveMinutes;
   const doneTasks = data.tasks.filter((t: any) => t.status === "done").length;
   const lateTasks = data.tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== "done").length;
   const activeProjects = data.projects.filter((p: any) => !["archived", "published"].includes(p.status)).length;
@@ -65,6 +78,10 @@ export function ClientDashboard({ id }: { id: string }) {
     const key = e.project_id ?? "__none__";
     minutesByProject.set(key, (minutesByProject.get(key) ?? 0) + Number(e.minutes || 0));
   }
+  if (timerHere && liveMinutes > 0) {
+    const key = timerHere.projectId ?? "__none__";
+    minutesByProject.set(key, (minutesByProject.get(key) ?? 0) + liveMinutes);
+  }
 
   const kpis = [
     { label: "Projets actifs", value: `${activeProjects}/${data.projects.length}`, icon: Briefcase },
@@ -75,6 +92,16 @@ export function ClientDashboard({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
+      {timerHere && (
+        <div className="flex items-center gap-3 rounded-lg border border-accent/40 bg-accent/5 px-4 py-3">
+          <Timer className={`h-4 w-4 text-accent ${timerHere.paused ? "" : "animate-pulse"}`} />
+          <span className="font-serif text-2xl tabular-nums">{formatDuration(elapsedMs)}</span>
+          <span className="text-sm text-muted-foreground truncate">
+            {timerHere.paused ? "En pause" : "En cours"}
+            {timerHere.label ? ` · ${timerHere.label}` : ""}
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {kpis.map((k) => (
           <Card key={k.label}>

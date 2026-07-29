@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Clock, ListTodo, Receipt, Timer } from "lucide-react";
 import { Suspense } from "react";
+import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 
 const projectQuery = (id: string) =>
   queryOptions({
@@ -34,7 +35,7 @@ const projectQuery = (id: string) =>
     },
   });
 
-export const Route = createFileRoute("/_authenticated/projects/$id")({
+export const Route = createFileRoute("/_authenticated/projects_/$id")({
   head: () => ({
     meta: [
       { title: "Tableau de bord projet — Studio OS" },
@@ -77,8 +78,18 @@ function ProjectDashboard({ id }: { id: string }) {
   const { data } = useSuspenseQuery(projectQuery(id));
   const p: any = data.project;
   if (!p) return <p className="text-muted-foreground">Projet introuvable.</p>;
+  return <ProjectDashboardBody id={id} data={data} p={p} />;
+}
 
-  const totalMinutes = data.entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0);
+function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }) {
+  const { timer, elapsedMs, elapsedMinutes } = useActiveTimer();
+  const taskIds = new Set(data.tasks.map((t: any) => t.id));
+  const timerHere =
+    timer && (timer.projectId === id || (timer.taskId && taskIds.has(timer.taskId))) ? timer : null;
+  const liveMinutes = timerHere ? elapsedMinutes : 0;
+
+  const totalMinutes =
+    data.entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0) + liveMinutes;
   const doneTasks = data.tasks.filter((t: any) => t.status === "done").length;
   const lateTasks = data.tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== "done").length;
   const billed = data.invoices.filter((i: any) => i.kind === "invoice").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
@@ -91,6 +102,10 @@ function ProjectDashboard({ id }: { id: string }) {
     const key = e.task_id ?? "__none__";
     byTask.set(key, (byTask.get(key) ?? 0) + Number(e.minutes || 0));
   }
+  if (timerHere && liveMinutes > 0) {
+    const key = timerHere.taskId ?? "__none__";
+    byTask.set(key, (byTask.get(key) ?? 0) + liveMinutes);
+  }
 
   const kpis = [
     { label: "Temps passé", value: formatMinutes(totalMinutes), icon: Timer },
@@ -101,6 +116,16 @@ function ProjectDashboard({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
+      {timerHere && (
+        <div className="flex items-center gap-3 rounded-lg border border-accent/40 bg-accent/5 px-4 py-3">
+          <Timer className={`h-4 w-4 text-accent ${timerHere.paused ? "" : "animate-pulse"}`} />
+          <span className="font-serif text-2xl tabular-nums">{formatDuration(elapsedMs)}</span>
+          <span className="text-sm text-muted-foreground truncate">
+            {timerHere.paused ? "En pause" : "En cours"}
+            {timerHere.label ? ` · ${timerHere.label}` : ""}
+          </span>
+        </div>
+      )}
       <div>
         <p className="text-xs uppercase tracking-widest text-accent mb-1">Projet</p>
         <div className="flex flex-wrap items-center gap-3">
