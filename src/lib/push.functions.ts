@@ -95,26 +95,13 @@ export const notifyValidation = createServerFn({ method: "POST" })
     }));
     await supabaseAdmin.from("notifications").insert(rows);
 
-    // Push FCM
-    const { data: subs } = await supabaseAdmin
-      .from("push_subscriptions")
-      .select("token")
-      .in("user_id", optedIn);
-    const tokens = (subs ?? []).map((s) => s.token);
-    if (tokens.length === 0) return { sent: 0 };
-
-    const { sendPushToTokens } = await import("@/lib/fcm.server");
-    const result = await sendPushToTokens(tokens, {
+    // Push FCM (avec badge = non-lus par utilisateur)
+    const { sendPushToUsers } = await import("@/lib/fcm.server");
+    const result = await sendPushToUsers(optedIn, {
       title: data.title,
       body: data.body ?? "",
       link: data.link ?? "/dashboard",
     });
-    if (result.invalidTokens.length > 0) {
-      await supabaseAdmin
-        .from("push_subscriptions")
-        .delete()
-        .in("token", result.invalidTokens);
-    }
     // Ne pas exclure l'auteur : la demande peut venir d'un admin qui souhaite aussi le suivi.
     void context;
     return { sent: result.sent };
