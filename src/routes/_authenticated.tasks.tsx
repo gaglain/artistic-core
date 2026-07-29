@@ -285,8 +285,9 @@ function TasksModule() {
 
   async function toggle(t: any) {
     const done = t.status !== "done";
+    const back = t.is_recurring ? "recurring" : "todo";
     await supabase.from("tasks").update({
-      status: done ? "done" : "todo",
+      status: done ? "done" : back,
       completed_at: done ? new Date().toISOString() : null,
     }).eq("id", t.id);
     qc.invalidateQueries({ queryKey: ["tasks"] });
@@ -295,6 +296,7 @@ function TasksModule() {
   async function setStatus(t: any, status: string) {
     await supabase.from("tasks").update({
       status,
+      is_recurring: status === "recurring" ? true : t.is_recurring ?? false,
       completed_at: status === "done" ? new Date().toISOString() : null,
     }).eq("id", t.id);
     qc.invalidateQueries({ queryKey: ["tasks"] });
