@@ -8,6 +8,7 @@ import { ArrowLeft, Clock, ListTodo, Receipt, Timer } from "lucide-react";
 import { Suspense } from "react";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
+import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
 
 const projectQuery = (id: string) =>
   queryOptions({

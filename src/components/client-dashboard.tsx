@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { Briefcase, ListTodo, Receipt, Timer } from "lucide-react";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
+import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
 
 function euros(n: number) {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
