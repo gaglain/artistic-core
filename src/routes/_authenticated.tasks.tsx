@@ -487,7 +487,14 @@ function TasksModule() {
         </TabsContent>
       </Tabs>
 
-      <TaskDetailDialog task={detailTask} onClose={() => setDetailTask(null)} projects={projects} />
+      <TaskDetailDialog
+        task={detailTask}
+        onClose={() => {
+          setDetailTask(null);
+          if (taskParam) navigate({ search: {}, replace: true });
+        }}
+        projects={projects}
+      />
 
       {selected.size > 0 && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-card border border-border shadow-lg rounded-full px-4 py-2 flex items-center gap-3">
