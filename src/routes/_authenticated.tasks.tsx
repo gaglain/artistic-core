@@ -95,6 +95,8 @@ function TasksModule() {
   const { data: projects } = useSuspenseQuery(projectsListQuery);
   const { data: clients } = useSuspenseQuery(clientsListQuery);
   const qc = useQueryClient();
+  const { task: taskParam } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [createOpen, setCreateOpen] = useState(false);
   const [detailTask, setDetailTask] = useState<any | null>(null);
   const [search, setSearch] = useState("");
@@ -108,6 +110,12 @@ function TasksModule() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [createDesc, setCreateDesc] = useState("");
+
+  useEffect(() => {
+    if (!taskParam) return;
+    const found = (data as any[]).find((t) => t.id === taskParam);
+    if (found) setDetailTask(found);
+  }, [taskParam, data]);
 
   const filtered = useMemo(() => {
     const now = new Date();
