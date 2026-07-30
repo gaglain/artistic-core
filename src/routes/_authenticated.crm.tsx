@@ -12,6 +12,7 @@ import { Plus } from "lucide-react";
 import { useState, Suspense } from "react";
 import { toast } from "sonner";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
+import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
 
 const clientsQuery = queryOptions({
   queryKey: ["clients"],
@@ -173,6 +174,7 @@ function PipelineTab() {
   const { data: quotes } = useSuspenseQuery(quotesQuery);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const sel = useBulkSelection();
 
   async function createOpp(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -236,7 +238,14 @@ function PipelineTab() {
                 {opps.map((o: any) => (
                   <div key={o.id} className="p-3 bg-card rounded-md border border-border/60">
                     <div className="flex items-start justify-between gap-1">
-                      <div className="text-sm font-medium min-w-0">{o.title}</div>
+                      <div className="flex items-start gap-2 min-w-0">
+                        <SelectBox
+                          checked={sel.isSelected(o.id)}
+                          onChange={(v) => sel.toggle(o.id, v)}
+                          label={`Sélectionner ${o.title}`}
+                        />
+                        <div className="text-sm font-medium min-w-0">{o.title}</div>
+                      </div>
                       <QuickEditButton entity="opportunity" row={o} label={`Édition rapide de ${o.title}`} />
                     </div>
                     {o.amount ? (
@@ -270,6 +279,7 @@ function PipelineTab() {
           );
         })}
       </div>
+      <BulkEditBar entity="opportunity" ids={sel.selected} onClear={sel.clear} />
     </div>
   );
 }

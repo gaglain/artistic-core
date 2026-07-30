@@ -8,6 +8,7 @@ import { ArrowLeft, Clock, ListTodo, Receipt, Timer } from "lucide-react";
 import { Suspense } from "react";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
+import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
 
 const projectQuery = (id: string) =>
   queryOptions({
@@ -115,6 +116,8 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
     { label: "Facturé", value: euros(billed), icon: Receipt },
   ];
 
+  const sel = useBulkSelection();
+
   return (
     <div className="space-y-6">
       {timerHere && (
@@ -167,18 +170,41 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
       )}
 
       <Card>
-        <CardHeader><CardTitle className="font-serif">Tâches liées</CardTitle></CardHeader>
+        <CardHeader className="flex-row items-center justify-between gap-2">
+          <CardTitle className="font-serif">Tâches liées</CardTitle>
+          {data.tasks.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-xs"
+              onClick={() =>
+                sel.selected.length === data.tasks.length
+                  ? sel.clear()
+                  : sel.selectAll(data.tasks.map((t: any) => t.id))
+              }
+            >
+              {sel.selected.length === data.tasks.length ? "Tout désélectionner" : "Tout sélectionner"}
+            </Button>
+          )}
+        </CardHeader>
         <CardContent>
           {data.tasks.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucune tâche liée à ce projet.</p>
           ) : (
+            <>
             <ul className="divide-y divide-border/60">
               {data.tasks.map((t: any) => (
-                <li key={t.id} className="relative">
+                <li key={t.id} className="relative flex items-center gap-3">
+                  <SelectBox
+                    checked={sel.isSelected(t.id)}
+                    onChange={(v) => sel.toggle(t.id, v)}
+                    label={`Sélectionner ${t.title}`}
+                  />
                   <Link
                     to="/tasks"
                     search={{ task: t.id }}
-                    className="py-3 pl-2 pr-10 -mx-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                    className="flex-1 min-w-0 py-3 pl-2 pr-10 rounded-md flex flex-wrap items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
                   >
                     <div className="min-w-0">
                       <div className={t.status === "done" ? "line-through text-muted-foreground" : ""}>{t.title}</div>
@@ -203,6 +229,8 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
                 </li>
               ) : null}
             </ul>
+            <BulkEditBar entity="task" ids={sel.selected} onClear={sel.clear} />
+            </>
           )}
         </CardContent>
       </Card>

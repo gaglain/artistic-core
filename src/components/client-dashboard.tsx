@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { Briefcase, ListTodo, Receipt, Timer } from "lucide-react";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
+import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
 
 function euros(n: number) {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
@@ -54,6 +55,7 @@ export const clientDashboardQuery = (id: string) =>
 export function ClientDashboard({ id }: { id: string }) {
   const { data } = useSuspenseQuery(clientDashboardQuery(id));
   const { timer, elapsedMs, elapsedMinutes } = useActiveTimer();
+  const sel = useBulkSelection();
   const projectIds = new Set(data.projects.map((p: any) => p.id));
   const taskIds = new Set(data.tasks.map((t: any) => t.id));
   const timerHere =
@@ -163,18 +165,38 @@ export function ClientDashboard({ id }: { id: string }) {
 
       <div className="grid lg:grid-cols-2 gap-6">
         <Card>
-          <CardHeader><CardTitle className="font-serif">Tâches en cours</CardTitle></CardHeader>
+          <CardHeader className="flex-row items-center justify-between gap-2">
+            <CardTitle className="font-serif">Tâches en cours</CardTitle>
+            {data.tasks.filter((t: any) => t.status !== "done").length > 0 && (
+              <button
+                type="button"
+                className="text-xs text-muted-foreground hover:text-accent"
+                onClick={() => {
+                  const ids = data.tasks.filter((t: any) => t.status !== "done").slice(0, 12).map((t: any) => t.id);
+                  sel.selected.length === ids.length ? sel.clear() : sel.selectAll(ids);
+                }}
+              >
+                Tout sélectionner
+              </button>
+            )}
+          </CardHeader>
           <CardContent>
             {data.tasks.filter((t: any) => t.status !== "done").length === 0 ? (
               <p className="text-sm text-muted-foreground">Aucune tâche en cours.</p>
             ) : (
+              <>
               <ul className="divide-y divide-border/60">
                 {data.tasks.filter((t: any) => t.status !== "done").slice(0, 12).map((t: any) => (
-                  <li key={t.id} className="relative">
+                  <li key={t.id} className="relative flex items-center gap-3">
+                    <SelectBox
+                      checked={sel.isSelected(t.id)}
+                      onChange={(v) => sel.toggle(t.id, v)}
+                      label={`Sélectionner ${t.title}`}
+                    />
                     <Link
                       to="/tasks"
                       search={{ task: t.id }}
-                      className="py-2.5 pl-2 pr-10 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                      className="flex-1 min-w-0 py-2.5 pl-2 pr-10 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
                     >
                       <span className="min-w-0 truncate">{t.title}</span>
                       <span className="text-xs text-muted-foreground shrink-0">
@@ -187,6 +209,8 @@ export function ClientDashboard({ id }: { id: string }) {
                   </li>
                 ))}
               </ul>
+              <BulkEditBar entity="task" ids={sel.selected} onClear={sel.clear} />
+              </>
             )}
           </CardContent>
         </Card>
