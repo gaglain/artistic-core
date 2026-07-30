@@ -110,10 +110,37 @@ export function BulkEditBar({
 
     setBusy(true);
     const table: any = entity === "task" ? "tasks" : "opportunities";
+    const fields = Object.keys(payload);
+
+    // Snapshot des valeurs actuelles pour permettre l'annulation
+    const { data: before } = await (supabase.from(table) as any)
+      .select(["id", ...fields].join(","))
+      .in("id", ids);
+
     const { error } = await (supabase.from(table) as any).update(payload).in("id", ids);
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success(`${ids.length} élément(s) mis à jour.`);
+
+    toast.success(`${ids.length} élément(s) mis à jour.`, {
+      duration: 10000,
+      action: before?.length
+        ? {
+            label: "Annuler",
+            onClick: async () => {
+              const results = await Promise.all(
+                (before as any[]).map((row) => {
+                  const { id, ...prev } = row;
+                  return (supabase.from(table) as any).update(prev).eq("id", id);
+                }),
+              );
+              const failed = results.find((r: any) => r.error);
+              if (failed) return toast.error((failed as any).error.message);
+              toast.success("Modification annulée.");
+              qc.invalidateQueries();
+            },
+          }
+        : undefined,
+    });
     setOpen(false);
     onClear();
     qc.invalidateQueries();
