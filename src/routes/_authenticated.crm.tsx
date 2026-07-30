@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus } from "lucide-react";
 import { useState, Suspense } from "react";
 import { toast } from "sonner";
+import { QuickEditButton } from "@/components/quick-edit-dialog";
 
 const clientsQuery = queryOptions({
   queryKey: ["clients"],
@@ -234,28 +235,35 @@ function PipelineTab() {
               <div className="space-y-2">
                 {opps.map((o: any) => (
                   <div key={o.id} className="p-3 bg-card rounded-md border border-border/60">
-                    <div className="text-sm font-medium">{o.title}</div>
+                    <div className="flex items-start justify-between gap-1">
+                      <div className="text-sm font-medium min-w-0">{o.title}</div>
+                      <QuickEditButton entity="opportunity" row={o} label={`Édition rapide de ${o.title}`} />
+                    </div>
                     {o.amount ? (
                       <div className="text-xs text-accent mt-1">{euros(Number(o.amount))}</div>
                     ) : null}
                   </div>
                 ))}
                 {stageQuotes.map((q: any) => (
-                  <Link
-                    key={q.id}
-                    to="/finance"
-                    search={{ invoice: q.id }}
-                    className="block p-3 bg-card rounded-md border border-accent/40 hover:border-accent transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] uppercase tracking-widest text-accent">Devis</span>
-                      <span className="font-mono text-[10px] text-muted-foreground">{q.number}</span>
+                  <div key={q.id} className="relative">
+                    <Link
+                      to="/finance"
+                      search={{ invoice: q.id }}
+                      className="block p-3 bg-card rounded-md border border-accent/40 hover:border-accent transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2 pr-7">
+                        <span className="text-[10px] uppercase tracking-widest text-accent">Devis</span>
+                        <span className="font-mono text-[10px] text-muted-foreground">{q.number}</span>
+                      </div>
+                      <div className="text-sm font-medium mt-1 truncate">
+                        {q.client?.name ?? "Sans client"}
+                      </div>
+                      <div className="text-xs text-accent mt-1">{euros(Number(q.total))}</div>
+                    </Link>
+                    <div className="absolute right-1 top-1">
+                      <QuickEditButton entity="invoice" row={{ ...q, kind: "quote" }} label="Édition rapide du devis" />
                     </div>
-                    <div className="text-sm font-medium mt-1 truncate">
-                      {q.client?.name ?? "Sans client"}
-                    </div>
-                    <div className="text-xs text-accent mt-1">{euros(Number(q.total))}</div>
-                  </Link>
+                  </div>
                 ))}
               </div>
             </div>
