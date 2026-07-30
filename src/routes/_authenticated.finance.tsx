@@ -43,6 +43,9 @@ const billingSettingsQuery = queryOptions({
 
 export const Route = createFileRoute("/_authenticated/finance")({
   head: () => ({ meta: [{ title: "Finance — Studio OS" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    invoice: typeof search.invoice === "string" ? search.invoice : undefined,
+  }),
   loader: async ({ context }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(invoicesQuery),
@@ -553,10 +556,23 @@ function InvoicesTab() {
   const { data: clients } = useSuspenseQuery(clientsListQuery);
   const { data: settings } = useSuspenseQuery(billingSettingsQuery);
   const qc = useQueryClient();
+  const { invoice: invoiceParam } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState<null | "quote" | "invoice">(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ html: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (!invoiceParam) return;
+    const found = (data as any[]).find((i) => i.id === invoiceParam);
+    if (found) setEditing(found);
+  }, [invoiceParam, data]);
+
+  function closeEditing() {
+    setEditing(null);
+    if (invoiceParam) navigate({ search: {}, replace: true });
+  }
 
   const doSend = useServerFn(sendInvoiceEmail);
   const doPaid = useServerFn(markInvoicePaid);
@@ -843,8 +859,8 @@ function InvoicesTab() {
           invoice={editing}
           clients={clients}
           settings={settings}
-          onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
+          onClose={closeEditing}
+          onSaved={() => { closeEditing(); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
       )}
       {preview && (

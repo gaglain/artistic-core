@@ -168,11 +168,17 @@ export function ClientDashboard({ id }: { id: string }) {
             ) : (
               <ul className="divide-y divide-border/60">
                 {data.tasks.filter((t: any) => t.status !== "done").slice(0, 12).map((t: any) => (
-                  <li key={t.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
-                    <span className="min-w-0 truncate">{t.title}</span>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {t.due_date ? new Date(t.due_date).toLocaleDateString("fr-FR") : "—"}
-                    </span>
+                  <li key={t.id}>
+                    <Link
+                      to="/tasks"
+                      search={{ task: t.id }}
+                      className="py-2.5 px-2 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                    >
+                      <span className="min-w-0 truncate">{t.title}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {t.due_date ? new Date(t.due_date).toLocaleDateString("fr-FR") : "—"}
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -188,9 +194,15 @@ export function ClientDashboard({ id }: { id: string }) {
             ) : (
               <ul className="divide-y divide-border/60">
                 {data.invoices.slice(0, 12).map((i: any) => (
-                  <li key={i.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
-                    <span className="truncate">{i.kind === "quote" ? "Devis" : "Facture"} {i.number ?? "—"}</span>
-                    <span className="flex items-center gap-2 shrink-0"><Badge variant="secondary">{i.status}</Badge>{euros(Number(i.total || 0))}</span>
+                  <li key={i.id}>
+                    <Link
+                      to="/finance"
+                      search={{ invoice: i.id }}
+                      className="py-2.5 px-2 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                    >
+                      <span className="truncate">{i.kind === "quote" ? "Devis" : "Facture"} {i.number ?? "—"}</span>
+                      <span className="flex items-center gap-2 shrink-0"><Badge variant="secondary">{i.status}</Badge>{euros(Number(i.total || 0))}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>

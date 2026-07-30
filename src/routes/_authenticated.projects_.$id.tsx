@@ -173,17 +173,23 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
           ) : (
             <ul className="divide-y divide-border/60">
               {data.tasks.map((t: any) => (
-                <li key={t.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <div className="min-w-0">
-                    <div className={t.status === "done" ? "line-through text-muted-foreground" : ""}>{t.title}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {t.due_date ? new Date(t.due_date).toLocaleDateString("fr-FR") : "Sans échéance"} · {t.priority}
+                <li key={t.id}>
+                  <Link
+                    to="/tasks"
+                    search={{ task: t.id }}
+                    className="py-3 px-2 -mx-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className={t.status === "done" ? "line-through text-muted-foreground" : ""}>{t.title}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {t.due_date ? new Date(t.due_date).toLocaleDateString("fr-FR") : "Sans échéance"} · {t.priority}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs text-muted-foreground">{formatMinutes(byTask.get(t.id) ?? 0)}</span>
-                    <Badge variant="secondary">{t.status}</Badge>
-                  </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-xs text-muted-foreground">{formatMinutes(byTask.get(t.id) ?? 0)}</span>
+                      <Badge variant="secondary">{t.status}</Badge>
+                    </div>
+                  </Link>
                 </li>
               ))}
               {byTask.get("__none__") ? (
@@ -205,9 +211,15 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
           ) : (
             <ul className="divide-y divide-border/60">
               {data.invoices.map((i: any) => (
-                <li key={i.id} className="py-3 flex items-center justify-between text-sm">
-                  <span>{i.kind === "quote" ? "Devis" : "Facture"} {i.number ?? "—"} · {new Date(i.issue_date).toLocaleDateString("fr-FR")}</span>
-                  <span className="flex items-center gap-3"><Badge variant="secondary">{i.status}</Badge>{euros(Number(i.total || 0))}</span>
+                <li key={i.id}>
+                  <Link
+                    to="/finance"
+                    search={{ invoice: i.id }}
+                    className="py-3 px-2 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                  >
+                    <span>{i.kind === "quote" ? "Devis" : "Facture"} {i.number ?? "—"} · {new Date(i.issue_date).toLocaleDateString("fr-FR")}</span>
+                    <span className="flex items-center gap-3"><Badge variant="secondary">{i.status}</Badge>{euros(Number(i.total || 0))}</span>
+                  </Link>
                 </li>
               ))}
             </ul>

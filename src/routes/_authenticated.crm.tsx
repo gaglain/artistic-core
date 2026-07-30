@@ -244,6 +244,7 @@ function PipelineTab() {
                   <Link
                     key={q.id}
                     to="/finance"
+                    search={{ invoice: q.id }}
                     className="block p-3 bg-card rounded-md border border-accent/40 hover:border-accent transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">

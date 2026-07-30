@@ -36,6 +36,9 @@ const clientsListQuery = queryOptions({
 
 export const Route = createFileRoute("/_authenticated/tasks")({
   head: () => ({ meta: [{ title: "Tâches — Studio OS" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    task: typeof search.task === "string" ? search.task : undefined,
+  }),
   loader: async ({ context }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(tasksQuery),
@@ -92,6 +95,8 @@ function TasksModule() {
   const { data: projects } = useSuspenseQuery(projectsListQuery);
   const { data: clients } = useSuspenseQuery(clientsListQuery);
   const qc = useQueryClient();
+  const { task: taskParam } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [createOpen, setCreateOpen] = useState(false);
   const [detailTask, setDetailTask] = useState<any | null>(null);
   const [search, setSearch] = useState("");
@@ -105,6 +110,12 @@ function TasksModule() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [createDesc, setCreateDesc] = useState("");
+
+  useEffect(() => {
+    if (!taskParam) return;
+    const found = (data as any[]).find((t) => t.id === taskParam);
+    if (found) setDetailTask(found);
+  }, [taskParam, data]);
 
   const filtered = useMemo(() => {
     const now = new Date();
@@ -476,7 +487,14 @@ function TasksModule() {
         </TabsContent>
       </Tabs>
 
-      <TaskDetailDialog task={detailTask} onClose={() => setDetailTask(null)} projects={projects} />
+      <TaskDetailDialog
+        task={detailTask}
+        onClose={() => {
+          setDetailTask(null);
+          if (taskParam) navigate({ search: {}, replace: true });
+        }}
+        projects={projects}
+      />
 
       {selected.size > 0 && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-card border border-border shadow-lg rounded-full px-4 py-2 flex items-center gap-3">
