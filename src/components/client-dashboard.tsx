@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "@tanstack/react-router";
 import { Briefcase, ListTodo, Receipt, Timer } from "lucide-react";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
+import { QuickEditButton } from "@/components/quick-edit-dialog";
 
 function euros(n: number) {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
@@ -144,6 +145,7 @@ export function ClientDashboard({ id }: { id: string }) {
                     <div className="flex items-center gap-3 shrink-0">
                       <span className="text-xs text-muted-foreground">{formatMinutes(minutesByProject.get(p.id) ?? 0)}</span>
                       <Badge variant="secondary">{p.status}</Badge>
+                      <QuickEditButton entity="project" row={p} label={`Édition rapide de ${p.title}`} />
                     </div>
                   </li>
                 );
@@ -168,17 +170,20 @@ export function ClientDashboard({ id }: { id: string }) {
             ) : (
               <ul className="divide-y divide-border/60">
                 {data.tasks.filter((t: any) => t.status !== "done").slice(0, 12).map((t: any) => (
-                  <li key={t.id}>
+                  <li key={t.id} className="relative">
                     <Link
                       to="/tasks"
                       search={{ task: t.id }}
-                      className="py-2.5 px-2 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                      className="py-2.5 pl-2 pr-10 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
                     >
                       <span className="min-w-0 truncate">{t.title}</span>
                       <span className="text-xs text-muted-foreground shrink-0">
                         {t.due_date ? new Date(t.due_date).toLocaleDateString("fr-FR") : "—"}
                       </span>
                     </Link>
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2">
+                      <QuickEditButton entity="task" row={t} label={`Édition rapide de ${t.title}`} />
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -194,15 +199,18 @@ export function ClientDashboard({ id }: { id: string }) {
             ) : (
               <ul className="divide-y divide-border/60">
                 {data.invoices.slice(0, 12).map((i: any) => (
-                  <li key={i.id}>
+                  <li key={i.id} className="relative">
                     <Link
                       to="/finance"
                       search={{ invoice: i.id }}
-                      className="py-2.5 px-2 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                      className="py-2.5 pl-2 pr-10 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
                     >
                       <span className="truncate">{i.kind === "quote" ? "Devis" : "Facture"} {i.number ?? "—"}</span>
                       <span className="flex items-center gap-2 shrink-0"><Badge variant="secondary">{i.status}</Badge>{euros(Number(i.total || 0))}</span>
                     </Link>
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2">
+                      <QuickEditButton entity="invoice" row={i} label="Édition rapide du document" />
+                    </div>
                   </li>
                 ))}
               </ul>

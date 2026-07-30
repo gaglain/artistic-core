@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Clock, ListTodo, Receipt, Timer } from "lucide-react";
 import { Suspense } from "react";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
+import { QuickEditButton } from "@/components/quick-edit-dialog";
 
 const projectQuery = (id: string) =>
   queryOptions({
@@ -173,11 +174,11 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
           ) : (
             <ul className="divide-y divide-border/60">
               {data.tasks.map((t: any) => (
-                <li key={t.id}>
+                <li key={t.id} className="relative">
                   <Link
                     to="/tasks"
                     search={{ task: t.id }}
-                    className="py-3 px-2 -mx-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                    className="py-3 pl-2 pr-10 -mx-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
                   >
                     <div className="min-w-0">
                       <div className={t.status === "done" ? "line-through text-muted-foreground" : ""}>{t.title}</div>
@@ -190,6 +191,9 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
                       <Badge variant="secondary">{t.status}</Badge>
                     </div>
                   </Link>
+                  <div className="absolute right-0 top-1/2 -translate-y-1/2">
+                    <QuickEditButton entity="task" row={t} label={`Édition rapide de ${t.title}`} />
+                  </div>
                 </li>
               ))}
               {byTask.get("__none__") ? (
@@ -211,15 +215,18 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
           ) : (
             <ul className="divide-y divide-border/60">
               {data.invoices.map((i: any) => (
-                <li key={i.id}>
+                <li key={i.id} className="relative">
                   <Link
                     to="/finance"
                     search={{ invoice: i.id }}
-                    className="py-3 px-2 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
+                    className="py-3 pl-2 pr-10 -mx-2 rounded-md flex items-center justify-between gap-2 text-sm hover:bg-secondary/60 transition-colors"
                   >
                     <span>{i.kind === "quote" ? "Devis" : "Facture"} {i.number ?? "—"} · {new Date(i.issue_date).toLocaleDateString("fr-FR")}</span>
                     <span className="flex items-center gap-3"><Badge variant="secondary">{i.status}</Badge>{euros(Number(i.total || 0))}</span>
                   </Link>
+                  <div className="absolute right-0 top-1/2 -translate-y-1/2">
+                    <QuickEditButton entity="invoice" row={i} label="Édition rapide du document" />
+                  </div>
                 </li>
               ))}
             </ul>
