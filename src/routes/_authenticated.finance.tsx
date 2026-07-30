@@ -43,6 +43,9 @@ const billingSettingsQuery = queryOptions({
 
 export const Route = createFileRoute("/_authenticated/finance")({
   head: () => ({ meta: [{ title: "Finance — Studio OS" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    invoice: typeof search.invoice === "string" ? search.invoice : undefined,
+  }),
   loader: async ({ context }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(invoicesQuery),
