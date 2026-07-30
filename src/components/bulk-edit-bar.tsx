@@ -109,10 +109,8 @@ export function BulkEditBar({
     if (Object.keys(payload).length === 0) return toast.error("Aucun champ à modifier.");
 
     setBusy(true);
-    const { error } = await supabase
-      .from(entity === "task" ? "tasks" : "opportunities")
-      .update(payload)
-      .in("id", ids);
+    const table: any = entity === "task" ? "tasks" : "opportunities";
+    const { error } = await (supabase.from(table) as any).update(payload).in("id", ids);
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success(`${ids.length} élément(s) mis à jour.`);
