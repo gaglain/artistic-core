@@ -1054,6 +1054,7 @@ export type Database = {
           is_read: boolean
           kind: string | null
           link: string | null
+          pushed_at: string | null
           title: string
           user_id: string
         }
@@ -1064,6 +1065,7 @@ export type Database = {
           is_read?: boolean
           kind?: string | null
           link?: string | null
+          pushed_at?: string | null
           title: string
           user_id: string
         }
@@ -1074,6 +1076,7 @@ export type Database = {
           is_read?: boolean
           kind?: string | null
           link?: string | null
+          pushed_at?: string | null
           title?: string
           user_id?: string
         }
