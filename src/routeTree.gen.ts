@@ -42,6 +42,7 @@ import { Route as ApiPublicHooksInvoiceRemindersRouteImport } from './routes/api
 import { Route as ApiPublicHooksInboxPollRouteImport } from './routes/api/public/hooks/inbox-poll'
 import { Route as ApiPublicHooksInboxIngestRouteImport } from './routes/api/public/hooks/inbox-ingest'
 import { Route as ApiPublicHooksGcalSyncRouteImport } from './routes/api/public/hooks/gcal-sync'
+import { Route as ApiPublicHooksBadgeSyncRouteImport } from './routes/api/public/hooks/badge-sync'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
@@ -212,6 +213,11 @@ const ApiPublicHooksGcalSyncRoute = ApiPublicHooksGcalSyncRouteImport.update({
   path: '/api/public/hooks/gcal-sync',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksBadgeSyncRoute = ApiPublicHooksBadgeSyncRouteImport.update({
+  id: '/api/public/hooks/badge-sync',
+  path: '/api/public/hooks/badge-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -240,6 +246,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/firebase-config.json': typeof ApiPublicFirebaseConfigDotjsonRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
+  '/api/public/hooks/badge-sync': typeof ApiPublicHooksBadgeSyncRoute
   '/api/public/hooks/gcal-sync': typeof ApiPublicHooksGcalSyncRoute
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
@@ -274,6 +281,7 @@ export interface FileRoutesByTo {
   '/projects/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/firebase-config.json': typeof ApiPublicFirebaseConfigDotjsonRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
+  '/api/public/hooks/badge-sync': typeof ApiPublicHooksBadgeSyncRoute
   '/api/public/hooks/gcal-sync': typeof ApiPublicHooksGcalSyncRoute
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
@@ -310,6 +318,7 @@ export interface FileRoutesById {
   '/_authenticated/projects_/$id': typeof AuthenticatedProjectsIdRoute
   '/api/public/firebase-config.json': typeof ApiPublicFirebaseConfigDotjsonRoute
   '/api/public/notify-new-lead': typeof ApiPublicNotifyNewLeadRoute
+  '/api/public/hooks/badge-sync': typeof ApiPublicHooksBadgeSyncRoute
   '/api/public/hooks/gcal-sync': typeof ApiPublicHooksGcalSyncRoute
   '/api/public/hooks/inbox-ingest': typeof ApiPublicHooksInboxIngestRoute
   '/api/public/hooks/inbox-poll': typeof ApiPublicHooksInboxPollRoute
@@ -346,6 +355,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/api/public/firebase-config.json'
     | '/api/public/notify-new-lead'
+    | '/api/public/hooks/badge-sync'
     | '/api/public/hooks/gcal-sync'
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/api/public/firebase-config.json'
     | '/api/public/notify-new-lead'
+    | '/api/public/hooks/badge-sync'
     | '/api/public/hooks/gcal-sync'
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
@@ -415,6 +426,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects_/$id'
     | '/api/public/firebase-config.json'
     | '/api/public/notify-new-lead'
+    | '/api/public/hooks/badge-sync'
     | '/api/public/hooks/gcal-sync'
     | '/api/public/hooks/inbox-ingest'
     | '/api/public/hooks/inbox-poll'
@@ -436,6 +448,7 @@ export interface RootRouteChildren {
   PortalClientIdRoute: typeof PortalClientIdRoute
   ApiPublicFirebaseConfigDotjsonRoute: typeof ApiPublicFirebaseConfigDotjsonRoute
   ApiPublicNotifyNewLeadRoute: typeof ApiPublicNotifyNewLeadRoute
+  ApiPublicHooksBadgeSyncRoute: typeof ApiPublicHooksBadgeSyncRoute
   ApiPublicHooksGcalSyncRoute: typeof ApiPublicHooksGcalSyncRoute
   ApiPublicHooksInboxIngestRoute: typeof ApiPublicHooksInboxIngestRoute
   ApiPublicHooksInboxPollRoute: typeof ApiPublicHooksInboxPollRoute
@@ -677,6 +690,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGcalSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/badge-sync': {
+      id: '/api/public/hooks/badge-sync'
+      path: '/api/public/hooks/badge-sync'
+      fullPath: '/api/public/hooks/badge-sync'
+      preLoaderRoute: typeof ApiPublicHooksBadgeSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -743,6 +763,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortalClientIdRoute: PortalClientIdRoute,
   ApiPublicFirebaseConfigDotjsonRoute: ApiPublicFirebaseConfigDotjsonRoute,
   ApiPublicNotifyNewLeadRoute: ApiPublicNotifyNewLeadRoute,
+  ApiPublicHooksBadgeSyncRoute: ApiPublicHooksBadgeSyncRoute,
   ApiPublicHooksGcalSyncRoute: ApiPublicHooksGcalSyncRoute,
   ApiPublicHooksInboxIngestRoute: ApiPublicHooksInboxIngestRoute,
   ApiPublicHooksInboxPollRoute: ApiPublicHooksInboxPollRoute,
@@ -753,13 +774,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
