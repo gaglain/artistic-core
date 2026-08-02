@@ -696,13 +696,26 @@ function InvoicesTab() {
       .select("name, legal_name, siret, vat_number, primary_contact_email, primary_contact_phone, billing_address_line1, billing_address_line2, billing_postal_code, billing_city, billing_country, shipping_address_line1, shipping_address_line2, shipping_postal_code, shipping_city, shipping_country, notes")
       .order("name");
     if (error) { toast.error(error.message); return; }
-    // Ordre EXACT Indy (17 colonnes) :
-    // Type | Nom de famille | Prénom | Nom d'entreprise | N° SIRET | N° de TVA | Adresse facturation | Ville facturation | Code postal | Pays (Alpha-2) | Adresse livraison | Ville livraison | Code postal | Pays | Téléphone | Email(s) | Informations supplémentaires
+    // Ordre + intitulés EXACTS du modèle d'import clients Indy (18 colonnes).
     const header = [
-      "Type", "Nom de famille", "Prénom", "Nom d'entreprise", "N° SIRET", "N° de TVA",
-      "Adresse facturation", "Ville facturation", "Code postal", "Pays (Alpha-2)",
-      "Adresse livraison", "Ville livraison", "Code postal", "Pays",
-      "Téléphone", "Email(s)", "Informations supplémentaires",
+      "Type*",
+      "Nom de famille (* si particulier)",
+      "Prénom (* si particulier)",
+      "Nom d'entreprise (* si entreprise)",
+      "Pays d'immatriculation (* si entreprise)",
+      "SIRET (* si entreprise française)",
+      "N° de TVA",
+      "N° et rue de facturation (* si entreprise)",
+      "Ville de facturation (* si entreprise)",
+      "Code postal de facturation (* si entreprise française)",
+      "Pays de facturation (* si entreprise)",
+      "N° et rue de livraison",
+      "Ville de livraison",
+      "Code postal de livraison",
+      "Pays de livraison",
+      "Téléphone",
+      "Emails",
+      "Informations supplémentaires",
     ];
     const toAlpha2 = (v?: string | null) => {
       if (!v) return "";
@@ -714,7 +727,7 @@ function InvoicesTab() {
     const rows = (all ?? []).map((c: any) => {
       // Company if SIRET or legal_name present, else particulier
       const isCompany = Boolean(c.siret || c.legal_name);
-      const type = isCompany ? "ENTREPRISE" : "PARTICULIER";
+      const type = isCompany ? "Entreprise" : "Particulier";
       // Split name for particulier: "Prénom Nom"
       let firstName = "", lastName = "";
       if (!isCompany && c.name) {
@@ -729,6 +742,7 @@ function InvoicesTab() {
         lastName,
         firstName,
         isCompany ? (c.legal_name ?? c.name ?? "") : "",
+        isCompany ? (toAlpha2(c.billing_country) || "FR") : "",
         c.siret ?? "",
         c.vat_number ?? "",
         billAddr,
