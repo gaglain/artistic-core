@@ -237,19 +237,56 @@ export function TimeTrackerWidget() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={taskId || "none"} onValueChange={(v) => setTaskId(v === "none" ? "" : v)}>
-              <SelectTrigger><SelectValue placeholder="Tâche (optionnel)" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Sans tâche</SelectItem>
-                {filteredTasks.length === 0 ? (
-                  <SelectItem value="empty" disabled>Aucune tâche</SelectItem>
-                ) : (
-                  filteredTasks.map((t: any) => (
-                    <SelectItem key={t.id} value={t.id}>{t.title}</SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
+            <Popover open={taskOpen} onOpenChange={(o) => { setTaskOpen(o); if (!o) setTaskSearch(""); }}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="w-full justify-between font-normal">
+                  <span className="truncate">{taskId ? filteredTasks.find((t: any) => t.id === taskId)?.title ?? tasks.find((t: any) => t.id === taskId)?.title ?? "Tâche" : "Tâche (optionnel)"}</span>
+                  <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <div className="border-b border-border/60 p-2">
+                  <Input
+                    autoFocus
+                    value={taskSearch}
+                    onChange={(e) => setTaskSearch(e.target.value)}
+                    placeholder="Rechercher une tâche…"
+                    className="h-8"
+                  />
+                </div>
+                <div className="max-h-64 overflow-y-auto p-1">
+                  <button
+                    onClick={() => { setTaskId(""); setTaskOpen(false); }}
+                    className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent/10"
+                  >
+                    {!taskId && <Check className="h-3.5 w-3.5 text-accent" />}
+                    <span className={taskId ? "pl-5" : ""}>Sans tâche</span>
+                  </button>
+                  {searchedTasks.length === 0 ? (
+                    <p className="px-2 py-3 text-xs text-muted-foreground">Aucune tâche trouvée</p>
+                  ) : (
+                    searchedTasks.map((t: any) => (
+                      <div key={t.id} className="group flex items-center gap-1 rounded px-2 py-1.5 hover:bg-accent/10">
+                        <button
+                          onClick={() => { setTaskId(t.id); setTaskOpen(false); }}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm"
+                        >
+                          {taskId === t.id ? <Check className="h-3.5 w-3.5 shrink-0 text-accent" /> : <span className="w-3.5 shrink-0" />}
+                          <span className="truncate">{t.title}</span>
+                        </button>
+                        <button
+                          title="Marquer terminée"
+                          onClick={() => markTaskDone(t.id)}
+                          className="shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-green-600 group-hover:opacity-100"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
             <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
