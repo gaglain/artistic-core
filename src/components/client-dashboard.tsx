@@ -22,9 +22,9 @@ export const clientDashboardQuery = (id: string) =>
     queryKey: ["client-dashboard", id],
     queryFn: async () => {
       const [projects, tasks, entries, invoices, opportunities] = await Promise.all([
-        supabase.from("projects").select("id,title,status,activity_type,due_date").eq("client_id", id).order("created_at", { ascending: false }),
+        supabase.from("projects").select("id,title,status,activity_type,due_date,time_reset_at").eq("client_id", id).order("created_at", { ascending: false }),
         supabase.from("tasks").select("id,title,status,priority,due_date,project_id").eq("client_id", id),
-        supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id").eq("client_id", id),
+        supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id,occurred_on,created_at").eq("client_id", id),
         supabase.from("invoices").select("id,number,kind,status,total,issue_date").eq("client_id", id).order("issue_date", { ascending: false }),
         supabase.from("opportunities").select("id,title,stage,amount").eq("client_id", id),
       ]);
@@ -34,7 +34,7 @@ export const clientDashboardQuery = (id: string) =>
       if (projectIds.length) {
         const [t, e] = await Promise.all([
           supabase.from("tasks").select("id,title,status,priority,due_date,project_id").in("project_id", projectIds),
-          supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id").in("project_id", projectIds),
+          supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id,occurred_on,created_at").in("project_id", projectIds),
         ]);
         projectTasks = t.data ?? [];
         projectEntries = e.data ?? [];
