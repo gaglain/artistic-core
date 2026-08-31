@@ -520,6 +520,9 @@ function FinanceContent() {
   const billed = invoices.filter((i: any) => i.kind === "invoice").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
   const paid = invoices.filter((i: any) => i.status === "paid").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
   const expensesTotal = expenses.reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
+  const umbrellaCost = invoices
+    .filter((i: any) => i.kind !== "quote" && i.uses_umbrella)
+    .reduce((s: number, i: any) => s + Number(i.subtotal || 0) * (Number(i.umbrella_fee_percent || 0) / 100), 0);
 
   return (
     <>
@@ -527,7 +530,10 @@ function FinanceContent() {
         <StatCard title="Facturé" value={euros(billed)} />
         <StatCard title="Encaissé" value={euros(paid)} />
         <StatCard title="Dépenses" value={euros(expensesTotal)} />
-        <StatCard title="Marge estimée" value={euros(paid - expensesTotal)} accent />
+        <StatCard title="Marge estimée" value={euros(paid - expensesTotal - umbrellaCost)} accent />
+      </div>
+      <div className="grid md:grid-cols-4 gap-4 mb-8">
+        <StatCard title="Frais de portage" value={euros(umbrellaCost)} />
       </div>
       <Tabs defaultValue="invoices">
         <TabsList>
