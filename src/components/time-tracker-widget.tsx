@@ -112,6 +112,24 @@ export function TimeTrackerWidget() {
       }),
     [tasks, projects, projectId, clientId],
   );
+  const searchedTasks = useMemo(() => {
+    const q = taskSearch.trim().toLowerCase();
+    if (!q) return filteredTasks;
+    return filteredTasks.filter((t: any) => t.title.toLowerCase().includes(q));
+  }, [filteredTasks, taskSearch]);
+
+  async function markTaskDone(id: string) {
+    const { error } = await supabase
+      .from("tasks")
+      .update({ status: "done", completed_at: new Date().toISOString() })
+      .eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Tâche marquée terminée.");
+    if (taskId === id) setTaskId("");
+    if (running?.taskId === id) setRunning({ ...running, taskId: null });
+    qc.invalidateQueries({ queryKey: ["tt-tasks"] });
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
 
   const activeTask = tasks.find((t: any) => t.id === (running?.taskId ?? taskId));
   const activeProject = projects.find((p: any) => p.id === (running?.projectId ?? projectId));
