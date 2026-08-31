@@ -88,6 +88,7 @@ export function BillingSettingsCard() {
             <TabsTrigger value="company">Entreprise</TabsTrigger>
             <TabsTrigger value="legal">Identifiants légaux</TabsTrigger>
             <TabsTrigger value="payment">Paiement</TabsTrigger>
+            <TabsTrigger value="numbering">Numérotation</TabsTrigger>
             <TabsTrigger value="quote">CGV Devis</TabsTrigger>
             <TabsTrigger value="invoice">CGV Facture</TabsTrigger>
             <TabsTrigger value="mentions">Mentions légales</TabsTrigger>
