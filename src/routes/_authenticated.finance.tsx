@@ -974,6 +974,7 @@ function InvoiceEditor({
   kind,
   clients,
   settings,
+  existingInvoices,
   onClose,
   onSaved,
 }: {
@@ -981,11 +982,15 @@ function InvoiceEditor({
   kind?: "quote" | "invoice";
   clients: any[];
   settings?: any | null;
+  existingInvoices?: any[];
   onClose: () => void;
   onSaved: () => void;
 }) {
   const isNew = !invoice;
   const effectiveKind = invoice?.kind ?? kind ?? "invoice";
+  const [number, setNumber] = useState<string>(
+    invoice?.number ?? buildNumber(kind ?? "invoice", settings, existingInvoices ?? []),
+  );
   const [clientId, setClientId] = useState<string>(invoice?.client_id ?? "");
   const [notes, setNotes] = useState<string>(invoice?.notes ?? "");
   const [dueDate, setDueDate] = useState<string>(invoice?.due_date ?? "");
