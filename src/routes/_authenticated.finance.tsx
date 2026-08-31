@@ -25,7 +25,7 @@ const expensesQuery = queryOptions({
 });
 const clientsListQuery = queryOptions({
   queryKey: ["clients-simple"],
-  queryFn: async () => (await supabase.from("clients").select("id,name,default_hourly_rate").order("name")).data ?? [],
+  queryFn: async () => (await supabase.from("clients").select("id,name,default_hourly_rate,uses_umbrella,umbrella_fee_percent").order("name")).data ?? [],
 });
 const billingSettingsQuery = queryOptions({
   queryKey: ["billing-settings"],
@@ -430,6 +430,7 @@ function buildInvoiceHtml(inv: any, items: any[], settings: any | null): string 
   <div class="row"><span>TVA (${taxRate}%)</span><span>${euros(taxAmount)}</span></div>
   <div class="row total"><span>Total TTC</span><span>${euros(total)}</span></div>
 </div>
+${inv.uses_umbrella ? `<div class="notes"><h3>Portage salarial</h3><p>Prestation facturée dans le cadre d'un contrat de portage salarial.</p></div>` : ""}
 ${paymentBlock ? `<div class="payment"><strong>Règlement par virement</strong><br/>${paymentBlock}</div>` : ""}
 ${notes}
 ${termsBlock}
@@ -519,6 +520,9 @@ function FinanceContent() {
   const billed = invoices.filter((i: any) => i.kind === "invoice").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
   const paid = invoices.filter((i: any) => i.status === "paid").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
   const expensesTotal = expenses.reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
+  const umbrellaCost = invoices
+    .filter((i: any) => i.kind !== "quote" && i.uses_umbrella)
+    .reduce((s: number, i: any) => s + Number(i.subtotal || 0) * (Number(i.umbrella_fee_percent || 0) / 100), 0);
 
   return (
     <>
@@ -526,7 +530,10 @@ function FinanceContent() {
         <StatCard title="Facturé" value={euros(billed)} />
         <StatCard title="Encaissé" value={euros(paid)} />
         <StatCard title="Dépenses" value={euros(expensesTotal)} />
-        <StatCard title="Marge estimée" value={euros(paid - expensesTotal)} accent />
+        <StatCard title="Marge estimée" value={euros(paid - expensesTotal - umbrellaCost)} accent />
+      </div>
+      <div className="grid md:grid-cols-4 gap-4 mb-8">
+        <StatCard title="Frais de portage" value={euros(umbrellaCost)} />
       </div>
       <Tabs defaultValue="invoices">
         <TabsList>
@@ -626,6 +633,8 @@ function InvoicesTab() {
         discount_type: quote.discount_type ?? "percent",
         discount_value: quote.discount_value ?? 0,
         discount_amount: quote.discount_amount ?? 0,
+        uses_umbrella: quote.uses_umbrella ?? false,
+        umbrella_fee_percent: quote.umbrella_fee_percent ?? 0,
         currency: quote.currency,
         notes: quote.notes,
       }).select("id").single();
@@ -826,7 +835,14 @@ function InvoicesTab() {
                     <button className="hover:underline" onClick={() => setEditing(i)}>{i.number}</button>
                   </td>
                   <td className="px-4 py-3 capitalize">{i.kind === "quote" ? "Devis" : i.kind === "deposit" ? "Acompte" : "Facture"}</td>
-                  <td className="px-4 py-3">{i.client?.name ?? "—"}</td>
+                  <td className="px-4 py-3">
+                    {i.client?.name ?? "—"}
+                    {i.uses_umbrella && (
+                      <span className="ml-2 text-[10px] uppercase tracking-wider rounded px-1.5 py-0.5 bg-accent/15 text-accent align-middle">
+                        Portage {Number(i.umbrella_fee_percent ?? 0)}%
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     <select
                       value={i.status}
@@ -977,6 +993,8 @@ function InvoiceEditor({
   const [taxRate, setTaxRate] = useState<number>(Number(invoice?.tax_rate ?? settings?.default_tax_rate ?? 0));
   const [discountType, setDiscountType] = useState<string>(invoice?.discount_type ?? "percent");
   const [discountValue, setDiscountValue] = useState<number>(Number(invoice?.discount_value ?? 0));
+  const [usesUmbrella, setUsesUmbrella] = useState<boolean>(!!invoice?.uses_umbrella);
+  const [umbrellaFee, setUmbrellaFee] = useState<number>(Number(invoice?.umbrella_fee_percent ?? 0));
   const [lines, setLines] = useState<LineDraft[]>([emptyLine(Number(invoice?.tax_rate ?? settings?.default_tax_rate ?? 0))]);
   const [status, setStatus] = useState<string>(invoice?.status ?? (effectiveKind === "quote" ? "draft" : "to_send"));
   const [saving, setSaving] = useState(false);
@@ -1009,6 +1027,17 @@ function InvoiceEditor({
 
   const totals = computeTotals(lines, discountType, discountValue);
   const { subtotal, taxAmount, total } = totals;
+  const umbrellaCost = usesUmbrella ? subtotal * (Number(umbrellaFee || 0) / 100) : 0;
+  const netAfterUmbrella = subtotal - umbrellaCost;
+
+  function pickClient(id: string) {
+    setClientId(id);
+    const c = clients.find((x: any) => x.id === id);
+    if (isNew && c) {
+      setUsesUmbrella(!!c.uses_umbrella);
+      setUmbrellaFee(Number(c.umbrella_fee_percent ?? 0));
+    }
+  }
 
   function updateLine(idx: number, patch: Partial<LineDraft>) {
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
@@ -1038,6 +1067,8 @@ function InvoiceEditor({
         discount_type: discountType,
         discount_value: discountValue,
         discount_amount: totals.discountAmount,
+        uses_umbrella: usesUmbrella,
+        umbrella_fee_percent: Number(umbrellaFee || 0),
         notes: notes || null,
         due_date: dueDate || null,
         issue_date: issueDate || new Date().toISOString().slice(0, 10),
@@ -1097,7 +1128,7 @@ function InvoiceEditor({
                 <Label>Client</Label>
                 <select
                   value={clientId}
-                  onChange={(e) => setClientId(e.target.value)}
+                  onChange={(e) => pickClient(e.target.value)}
                   className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
                 >
                   <option value="">—</option>
@@ -1258,6 +1289,42 @@ function InvoiceEditor({
                   <span>Total TTC</span>
                   <span>{euros(total)}</span>
                 </div>
+                <div className="pt-3 mt-1 border-t border-border/60 space-y-2">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={usesUmbrella}
+                      onChange={(e) => setUsesUmbrella(e.target.checked)}
+                      className="h-4 w-4 rounded border-input"
+                    />
+                    Portage salarial
+                  </label>
+                  {usesUmbrella && (
+                    <>
+                      <div className="flex items-center justify-between text-sm gap-2">
+                        <span className="text-muted-foreground">Frais de portage</span>
+                        <div className="flex items-center gap-1">
+                          <Input
+                            type="number"
+                            step="0.1"
+                            value={umbrellaFee}
+                            onChange={(e) => setUmbrellaFee(Number(e.target.value))}
+                            className="w-20 h-8 text-right"
+                          />
+                          <span className="text-muted-foreground">%</span>
+                        </div>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Coût du portage</span>
+                        <span>− {euros(umbrellaCost)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm font-medium">
+                        <span>Net perçu (HT)</span>
+                        <span>{euros(netAfterUmbrella)}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1276,6 +1343,8 @@ function InvoiceEditor({
                         discount_type: discountType,
                         discount_value: discountValue,
                         discount_amount: totals.discountAmount,
+                        uses_umbrella: usesUmbrella,
+                        umbrella_fee_percent: Number(umbrellaFee || 0),
                         notes,
                         due_date: dueDate,
                         issue_date: issueDate,

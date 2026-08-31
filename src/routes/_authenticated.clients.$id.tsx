@@ -132,6 +132,8 @@ function ClientInfoTab({ id }: { id: string }) {
       bic: get("bic"),
       payment_terms_days: f.get("payment_terms_days") ? Number(f.get("payment_terms_days")) : null,
       default_hourly_rate: f.get("default_hourly_rate") ? Number(f.get("default_hourly_rate")) : null,
+      uses_umbrella: f.get("uses_umbrella") === "on",
+      umbrella_fee_percent: f.get("umbrella_fee_percent") ? Number(f.get("umbrella_fee_percent")) : 0,
       billing_address_line1: get("billing_address_line1"),
       billing_address_line2: get("billing_address_line2"),
       billing_postal_code: get("billing_postal_code"),
@@ -183,6 +185,11 @@ function ClientInfoTab({ id }: { id: string }) {
           <Field label="BIC" name="bic" defaultValue={c.bic ?? ""} />
           <Field label="Délai de paiement (jours)" name="payment_terms_days" type="number" defaultValue={String(c.payment_terms_days ?? 30)} />
           <Field label="Tarif horaire de base (€/h)" name="default_hourly_rate" type="number" defaultValue={c.default_hourly_rate != null ? String(c.default_hourly_rate) : ""} />
+          <label className="flex items-center gap-2 text-sm md:col-span-2">
+            <input type="checkbox" name="uses_umbrella" defaultChecked={!!c.uses_umbrella} className="h-4 w-4 rounded border-input" />
+            Ce client passe par un portage salarial
+          </label>
+          <Field label="Frais de portage salarial (%)" name="umbrella_fee_percent" type="number" defaultValue={c.umbrella_fee_percent != null ? String(c.umbrella_fee_percent) : "0"} />
         </CardContent>
       </Card>
 

@@ -240,7 +240,9 @@ export type Database = {
           slug: string | null
           status: string
           tags: string[] | null
+          umbrella_fee_percent: number
           updated_at: string
+          uses_umbrella: boolean
           vat_number: string | null
           website: string | null
         }
@@ -275,7 +277,9 @@ export type Database = {
           slug?: string | null
           status?: string
           tags?: string[] | null
+          umbrella_fee_percent?: number
           updated_at?: string
+          uses_umbrella?: boolean
           vat_number?: string | null
           website?: string | null
         }
@@ -310,7 +314,9 @@ export type Database = {
           slug?: string | null
           status?: string
           tags?: string[] | null
+          umbrella_fee_percent?: number
           updated_at?: string
+          uses_umbrella?: boolean
           vat_number?: string | null
           website?: string | null
         }
@@ -780,7 +786,9 @@ export type Database = {
           tax_amount: number
           tax_rate: number
           total: number
+          umbrella_fee_percent: number
           updated_at: string
+          uses_umbrella: boolean
         }
         Insert: {
           client_id?: string | null
@@ -804,7 +812,9 @@ export type Database = {
           tax_amount?: number
           tax_rate?: number
           total?: number
+          umbrella_fee_percent?: number
           updated_at?: string
+          uses_umbrella?: boolean
         }
         Update: {
           client_id?: string | null
@@ -828,7 +838,9 @@ export type Database = {
           tax_amount?: number
           tax_rate?: number
           total?: number
+          umbrella_fee_percent?: number
           updated_at?: string
+          uses_umbrella?: boolean
         }
         Relationships: [
           {
