@@ -941,15 +941,18 @@ function InvoicesTab() {
           kind={creating}
           clients={clients}
           settings={settings}
+          existingInvoices={data as any[]}
           onClose={() => setCreating(null)}
           onSaved={() => { setCreating(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
       )}
       {editing && (
         <InvoiceEditor
+          key={editing.id}
           invoice={editing}
           clients={clients}
           settings={settings}
+          existingInvoices={data as any[]}
           onClose={closeEditing}
           onSaved={() => { closeEditing(); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
