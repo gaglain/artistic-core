@@ -132,6 +132,30 @@ export function BillingSettingsCard() {
             </Field>
           </TabsContent>
 
+          <TabsContent value="numbering" className="space-y-4 mt-4">
+            <p className="text-xs text-muted-foreground">
+              Définissez le format et le point de départ pour continuer votre historique existant. Le prochain numéro
+              proposé reprend toujours le plus grand numéro déjà utilisé dans le même format.
+            </p>
+            <div className="grid md:grid-cols-2 gap-3">
+              <Field label="Préfixe facture"><Input value={row.invoice_prefix ?? "F"} onChange={(e) => upd("invoice_prefix", e.target.value)} /></Field>
+              <Field label="Préfixe devis"><Input value={row.quote_prefix ?? "D"} onChange={(e) => upd("quote_prefix", e.target.value)} /></Field>
+              <Field label="Numéro de départ — factures"><Input type="number" min={1} value={row.invoice_next_number ?? 1} onChange={(e) => upd("invoice_next_number", Number(e.target.value))} /></Field>
+              <Field label="Numéro de départ — devis"><Input type="number" min={1} value={row.quote_next_number ?? 1} onChange={(e) => upd("quote_next_number", Number(e.target.value))} /></Field>
+              <Field label="Nombre de chiffres (ex. 3 → 007)"><Input type="number" min={1} max={8} value={row.number_padding ?? 3} onChange={(e) => upd("number_padding", Number(e.target.value))} /></Field>
+              <Field label="Inclure l'année">
+                <select
+                  value={(row.number_include_year ?? true) ? "yes" : "no"}
+                  onChange={(e) => upd("number_include_year", e.target.value === "yes")}
+                  className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                >
+                  <option value="yes">Oui — F-{new Date().getFullYear()}-001</option>
+                  <option value="no">Non — F-001</option>
+                </select>
+              </Field>
+            </div>
+          </TabsContent>
+
           <TabsContent value="quote" className="space-y-4 mt-4">
             <Field label="Conditions générales de vente — Devis (imprimées sur chaque devis)">
               <RichTextEditor value={row.quote_terms ?? ""} onChange={(v) => upd("quote_terms", v)} minHeight={280} />
