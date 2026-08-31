@@ -61,12 +61,18 @@ export type Database = {
           footer_notes: string | null
           iban: string | null
           id: string
+          invoice_next_number: number
+          invoice_prefix: string
           invoice_terms: string | null
           late_payment_notice: string | null
           legal_form: string | null
           legal_mentions: string | null
+          number_include_year: boolean
+          number_padding: number
           phone: string | null
           postal_code: string | null
+          quote_next_number: number
+          quote_prefix: string
           quote_terms: string | null
           rcs: string | null
           share_capital: string | null
@@ -92,12 +98,18 @@ export type Database = {
           footer_notes?: string | null
           iban?: string | null
           id?: string
+          invoice_next_number?: number
+          invoice_prefix?: string
           invoice_terms?: string | null
           late_payment_notice?: string | null
           legal_form?: string | null
           legal_mentions?: string | null
+          number_include_year?: boolean
+          number_padding?: number
           phone?: string | null
           postal_code?: string | null
+          quote_next_number?: number
+          quote_prefix?: string
           quote_terms?: string | null
           rcs?: string | null
           share_capital?: string | null
@@ -123,12 +135,18 @@ export type Database = {
           footer_notes?: string | null
           iban?: string | null
           id?: string
+          invoice_next_number?: number
+          invoice_prefix?: string
           invoice_terms?: string | null
           late_payment_notice?: string | null
           legal_form?: string | null
           legal_mentions?: string | null
+          number_include_year?: boolean
+          number_padding?: number
           phone?: string | null
           postal_code?: string | null
+          quote_next_number?: number
+          quote_prefix?: string
           quote_terms?: string | null
           rcs?: string | null
           share_capital?: string | null

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Download, Trash2, FileText, ArrowRightCircle, Printer, Timer } from "lucide-react";
+import { Plus, Download, Trash2, FileText, ArrowRightCircle, Printer, Timer, Copy } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -88,6 +88,24 @@ const emptyLine = (taxRate = 0): LineDraft => ({ description: "", quantity: 1, u
 
 const lineGross = (l: LineDraft) => Number(l.quantity || 0) * Number(l.unit_price || 0);
 const lineNet = (l: LineDraft) => lineGross(l) * (1 - Number(l.discount_percent || 0) / 100);
+
+/** Construit le prochain numéro en continuant l'historique existant (préfixe/année/compteur réglables). */
+function buildNumber(kind: string, settings: any, existing: any[]) {
+  const prefix = (kind === "quote" ? settings?.quote_prefix : settings?.invoice_prefix) ?? (kind === "quote" ? "D" : "F");
+  const includeYear = settings?.number_include_year ?? true;
+  const pad = Math.max(1, Number(settings?.number_padding ?? 3));
+  const base = includeYear ? `${prefix}-${new Date().getFullYear()}-` : `${prefix}-`;
+  const start = Number((kind === "quote" ? settings?.quote_next_number : settings?.invoice_next_number) ?? 1);
+  let max = Math.max(0, start - 1);
+  for (const inv of existing) {
+    if (inv?.kind !== kind) continue;
+    const n = String(inv?.number ?? "");
+    if (!n.startsWith(base)) continue;
+    const m = n.slice(base.length).match(/^(\d+)$/);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${base}${String(max + 1).padStart(pad, "0")}`;
+}
 
 function computeTotals(lines: LineDraft[], discountType: string, discountValue: number) {
   const gross = lines.reduce((s, l) => s + lineGross(l), 0);
@@ -616,6 +634,48 @@ function InvoicesTab() {
     qc.invalidateQueries({ queryKey: ["invoices"] });
   }
 
+  async function duplicate(src: any) {
+    setBusy(src.id);
+    try {
+      const number = buildNumber(src.kind, settings, data as any[]);
+      const { data: copy, error } = await supabase.from("invoices").insert({
+        number,
+        kind: src.kind,
+        client_id: src.client_id,
+        project_id: src.project_id,
+        status: src.kind === "quote" ? "draft" : "to_send",
+        issue_date: new Date().toISOString().slice(0, 10),
+        due_date: src.due_date,
+        currency: src.currency,
+        subtotal: src.subtotal,
+        tax_rate: src.tax_rate,
+        tax_amount: src.tax_amount,
+        total: src.total,
+        discount_type: src.discount_type ?? "percent",
+        discount_value: src.discount_value ?? 0,
+        discount_amount: src.discount_amount ?? 0,
+        uses_umbrella: src.uses_umbrella ?? false,
+        umbrella_fee_percent: src.umbrella_fee_percent ?? 0,
+        notes: src.notes,
+      }).select("*").single();
+      if (error) throw error;
+      const { data: items } = await supabase
+        .from("invoice_items")
+        .select("description,quantity,unit_price,discount_percent,tax_rate,total,position")
+        .eq("invoice_id", src.id);
+      if (items && items.length > 0) {
+        await supabase.from("invoice_items").insert(items.map((it: any) => ({ ...it, invoice_id: copy.id })));
+      }
+      await qc.invalidateQueries({ queryKey: ["invoices"] });
+      toast.success(`Dupliqué en ${number}.`);
+      setEditing(copy);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Duplication impossible.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function convertToInvoice(quote: any) {
     setBusy(quote.id);
     try {
@@ -859,6 +919,7 @@ function InvoicesTab() {
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <Button size="sm" variant="ghost" onClick={() => setEditing(i)} title="Détails"><FileText className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => exportPdf(i)} title="Exporter en PDF"><Printer className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => duplicate(i)} title="Dupliquer"><Copy className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" disabled={busy === i.id || !i.client_id} onClick={() => sendToClient(i.id)}>Envoyer</Button>
                     {i.kind === "quote" && i.status === "accepted" && (
                       <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => convertToInvoice(i)} title="Convertir en facture">
@@ -880,15 +941,18 @@ function InvoicesTab() {
           kind={creating}
           clients={clients}
           settings={settings}
+          existingInvoices={data as any[]}
           onClose={() => setCreating(null)}
           onSaved={() => { setCreating(null); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
       )}
       {editing && (
         <InvoiceEditor
+          key={editing.id}
           invoice={editing}
           clients={clients}
           settings={settings}
+          existingInvoices={data as any[]}
           onClose={closeEditing}
           onSaved={() => { closeEditing(); qc.invalidateQueries({ queryKey: ["invoices"] }); }}
         />
@@ -974,6 +1038,7 @@ function InvoiceEditor({
   kind,
   clients,
   settings,
+  existingInvoices,
   onClose,
   onSaved,
 }: {
@@ -981,11 +1046,15 @@ function InvoiceEditor({
   kind?: "quote" | "invoice";
   clients: any[];
   settings?: any | null;
+  existingInvoices?: any[];
   onClose: () => void;
   onSaved: () => void;
 }) {
   const isNew = !invoice;
   const effectiveKind = invoice?.kind ?? kind ?? "invoice";
+  const [number, setNumber] = useState<string>(
+    invoice?.number ?? buildNumber(kind ?? "invoice", settings, existingInvoices ?? []),
+  );
   const [clientId, setClientId] = useState<string>(invoice?.client_id ?? "");
   const [notes, setNotes] = useState<string>(invoice?.notes ?? "");
   const [dueDate, setDueDate] = useState<string>(invoice?.due_date ?? "");
@@ -1074,13 +1143,13 @@ function InvoiceEditor({
         issue_date: issueDate || new Date().toISOString().slice(0, 10),
       };
       let invoiceId = invoice?.id;
+      const finalNumber = number.trim() || buildNumber(effectiveKind, settings, existingInvoices ?? []);
       if (isNew) {
-        const number = `${effectiveKind === "quote" ? "D" : "F"}-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-        const { data: created, error } = await supabase.from("invoices").insert({ ...payload, number }).select("id").single();
+        const { data: created, error } = await supabase.from("invoices").insert({ ...payload, number: finalNumber }).select("id").single();
         if (error) throw error;
         invoiceId = created.id;
       } else {
-        const { error } = await supabase.from("invoices").update(payload).eq("id", invoice.id);
+        const { error } = await supabase.from("invoices").update({ ...payload, number: finalNumber }).eq("id", invoice.id);
         if (error) throw error;
         await supabase.from("invoice_items").delete().eq("invoice_id", invoice.id);
       }
@@ -1145,15 +1214,24 @@ function InvoiceEditor({
               </div>
             </div>
 
-            <div>
-              <Label>Statut</Label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-              >
-                {statuses.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-              </select>
+            <div className="grid md:grid-cols-2 gap-3">
+              <div>
+                <Label>Numéro</Label>
+                <Input value={number} onChange={(e) => setNumber(e.target.value)} className="font-mono" />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Modifiable pour suivre votre historique. Format par défaut réglable dans Réglages → Facturation.
+                </p>
+              </div>
+              <div>
+                <Label>Statut</Label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                >
+                  {statuses.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                </select>
+              </div>
             </div>
 
             <div>
