@@ -35,6 +35,8 @@ export function TimeTrackerWidget() {
   const [clientId, setClientId] = useState<string>("all");
   const [projectId, setProjectId] = useState<string>("all");
   const [taskId, setTaskId] = useState<string>("");
+  const [taskOpen, setTaskOpen] = useState(false);
+  const [taskSearch, setTaskSearch] = useState("");
   const [label, setLabel] = useState<string>("");
   const [running, setRunning] = useState<Running | null>(null);
   const [, setTick] = useState(0);
