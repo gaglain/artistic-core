@@ -215,7 +215,18 @@ export function TimeTrackerWidget() {
         {running ? (
           <div>
             <div className="font-serif text-3xl tabular-nums">{fmt(elapsed)}</div>
-            <div className="text-sm text-muted-foreground truncate">{activeLabel}</div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm text-muted-foreground truncate">{activeLabel}</div>
+              {running.taskId && (
+                <button
+                  onClick={() => markTaskDone(running.taskId!)}
+                  title="Marquer la tâche terminée"
+                  className="flex shrink-0 items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs text-muted-foreground hover:border-green-600 hover:text-green-600"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Terminer
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <>
