@@ -130,6 +130,8 @@ export function ClientDashboard({ id }: { id: string }) {
         ))}
       </div>
 
+      <TimeSummaryCards entries={entries} liveMinutes={liveMinutes} title="Temps par période — tous projets" />
+
       <Card>
         <CardContent className="p-5 grid sm:grid-cols-3 gap-4 text-sm">
           <div><div className="text-muted-foreground text-xs uppercase tracking-wider">CA encaissé</div><div className="font-serif text-2xl">{euros(collected)}</div></div>
@@ -145,21 +147,30 @@ export function ClientDashboard({ id }: { id: string }) {
             <p className="text-sm text-muted-foreground">Aucun projet pour ce client.</p>
           ) : (
             <ul className="divide-y divide-border/60">
+              <li className="hidden sm:grid grid-cols-[1fr_repeat(4,5.5rem)] gap-2 pb-2 text-[11px] uppercase tracking-wider text-muted-foreground">
+                <span>Projet</span><span className="text-right">Semaine</span><span className="text-right">Mois</span><span className="text-right">Année</span><span className="text-right">Total</span>
+              </li>
               {data.projects.map((p: any) => {
                 const pTasks = data.tasks.filter((t: any) => t.project_id === p.id);
+                const live = timerHere && timerHere.projectId === p.id ? liveMinutes : 0;
+                const per = computePeriods(entriesByProject.get(p.id) ?? [], live);
                 return (
-                  <li key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <li key={p.id} className="py-3 grid gap-2 sm:grid-cols-[1fr_repeat(4,5.5rem)] sm:items-center text-sm">
                     <div className="min-w-0">
                       <Link to="/projects/$id" params={{ id: p.id }} className="hover:text-accent underline-offset-4 hover:underline">{p.title}</Link>
                       <div className="text-xs text-muted-foreground">
                         {pTasks.filter((t: any) => t.status === "done").length}/{pTasks.length} tâches · {p.activity_type ?? "—"}
+                        {p.time_reset_at ? ` · remis à zéro le ${new Date(p.time_reset_at).toLocaleDateString("fr-FR")}` : ""}
+                      </div>
+                      <div className="sm:hidden mt-1 flex items-center gap-3">
+                        <Badge variant="secondary">{p.status}</Badge>
+                        <QuickEditButton entity="project" row={p} label={`Édition rapide de ${p.title}`} />
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-xs text-muted-foreground">{formatMinutes(minutesByProject.get(p.id) ?? 0)}</span>
-                      <Badge variant="secondary">{p.status}</Badge>
-                      <QuickEditButton entity="project" row={p} label={`Édition rapide de ${p.title}`} />
-                    </div>
+                    <span className="text-xs text-muted-foreground sm:text-right tabular-nums">{formatMinutes(per.week)}</span>
+                    <span className="text-xs text-muted-foreground sm:text-right tabular-nums">{formatMinutes(per.month)}</span>
+                    <span className="text-xs text-muted-foreground sm:text-right tabular-nums">{formatMinutes(per.year)}</span>
+                    <span className="text-xs sm:text-right tabular-nums">{formatMinutes(minutesByProject.get(p.id) ?? 0)}</span>
                   </li>
                 );
               })}
