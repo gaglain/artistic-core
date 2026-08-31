@@ -89,6 +89,24 @@ const emptyLine = (taxRate = 0): LineDraft => ({ description: "", quantity: 1, u
 const lineGross = (l: LineDraft) => Number(l.quantity || 0) * Number(l.unit_price || 0);
 const lineNet = (l: LineDraft) => lineGross(l) * (1 - Number(l.discount_percent || 0) / 100);
 
+/** Construit le prochain numéro en continuant l'historique existant (préfixe/année/compteur réglables). */
+function buildNumber(kind: string, settings: any, existing: any[]) {
+  const prefix = (kind === "quote" ? settings?.quote_prefix : settings?.invoice_prefix) ?? (kind === "quote" ? "D" : "F");
+  const includeYear = settings?.number_include_year ?? true;
+  const pad = Math.max(1, Number(settings?.number_padding ?? 3));
+  const base = includeYear ? `${prefix}-${new Date().getFullYear()}-` : `${prefix}-`;
+  const start = Number((kind === "quote" ? settings?.quote_next_number : settings?.invoice_next_number) ?? 1);
+  let max = Math.max(0, start - 1);
+  for (const inv of existing) {
+    if (inv?.kind !== kind) continue;
+    const n = String(inv?.number ?? "");
+    if (!n.startsWith(base)) continue;
+    const m = n.slice(base.length).match(/^(\d+)$/);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${base}${String(max + 1).padStart(pad, "0")}`;
+}
+
 function computeTotals(lines: LineDraft[], discountType: string, discountValue: number) {
   const gross = lines.reduce((s, l) => s + lineGross(l), 0);
   const net = lines.reduce((s, l) => s + lineNet(l), 0);
