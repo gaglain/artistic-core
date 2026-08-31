@@ -1145,15 +1145,24 @@ function InvoiceEditor({
               </div>
             </div>
 
-            <div>
-              <Label>Statut</Label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-              >
-                {statuses.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-              </select>
+            <div className="grid md:grid-cols-2 gap-3">
+              <div>
+                <Label>Numéro</Label>
+                <Input value={number} onChange={(e) => setNumber(e.target.value)} className="font-mono" />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Modifiable pour suivre votre historique. Format par défaut réglable dans Réglages → Facturation.
+                </p>
+              </div>
+              <div>
+                <Label>Statut</Label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                >
+                  {statuses.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                </select>
+              </div>
             </div>
 
             <div>
