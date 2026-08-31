@@ -162,7 +162,7 @@ export function ClientDashboard({ id }: { id: string }) {
                         {pTasks.filter((t: any) => t.status === "done").length}/{pTasks.length} tâches · {p.activity_type ?? "—"}
                         {p.time_reset_at ? ` · remis à zéro le ${new Date(p.time_reset_at).toLocaleDateString("fr-FR")}` : ""}
                       </div>
-                      <div className="sm:hidden mt-1 flex items-center gap-3">
+                      <div className="mt-1 flex items-center gap-3">
                         <Badge variant="secondary">{p.status}</Badge>
                         <QuickEditButton entity="project" row={p} label={`Édition rapide de ${p.title}`} />
                       </div>
