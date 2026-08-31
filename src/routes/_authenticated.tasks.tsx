@@ -491,7 +491,7 @@ function TasksModule() {
         task={detailTask}
         onClose={() => {
           setDetailTask(null);
-          if (taskParam) navigate({ search: {}, replace: true });
+          if (taskParam) navigate({ search: { task: undefined }, replace: true });
         }}
         projects={projects}
       />

@@ -258,7 +258,7 @@ export function TimeTrackerWidget() {
         <div className="flex items-center gap-3 text-xs text-muted-foreground border-t border-border/60 pt-2">
           <Link to="/crm" className="hover:text-accent">Clients</Link>
           <Link to="/projects" className="hover:text-accent">Projets</Link>
-          <Link to="/tasks" className="hover:text-accent">Tâches</Link>
+          <Link to="/tasks" search={{ task: undefined }} className="hover:text-accent">Tâches</Link>
         </div>
       </div>
     </div>
