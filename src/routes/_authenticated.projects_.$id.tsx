@@ -1,14 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Clock, ListTodo, Receipt, Timer } from "lucide-react";
+import { ArrowLeft, Clock, ListTodo, Receipt, RotateCcw, Timer } from "lucide-react";
 import { Suspense } from "react";
+import { toast } from "sonner";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
 import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
+import { TimeSummaryCards, afterReset } from "@/components/time-summary";
 
 const projectQuery = (id: string) =>
   queryOptions({
