@@ -1434,6 +1434,7 @@ export type Database = {
           slug: string | null
           start_date: string | null
           status: string
+          time_reset_at: string | null
           title: string
           updated_at: string
         }
@@ -1455,6 +1456,7 @@ export type Database = {
           slug?: string | null
           start_date?: string | null
           status?: string
+          time_reset_at?: string | null
           title: string
           updated_at?: string
         }
@@ -1476,6 +1478,7 @@ export type Database = {
           slug?: string | null
           start_date?: string | null
           status?: string
+          time_reset_at?: string | null
           title?: string
           updated_at?: string
         }
