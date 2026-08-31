@@ -126,8 +126,8 @@ function DashboardContent() {
           <CardContent className="grid grid-cols-2 gap-3 text-sm">
             <Link to="/crm" className="p-4 border border-border/60 rounded-md hover:border-accent transition-colors">+ Nouveau client</Link>
             <Link to="/projects" className="p-4 border border-border/60 rounded-md hover:border-accent transition-colors">+ Nouveau projet</Link>
-            <Link to="/tasks" className="p-4 border border-border/60 rounded-md hover:border-accent transition-colors">+ Nouvelle tâche</Link>
-            <Link to="/finance" className="p-4 border border-border/60 rounded-md hover:border-accent transition-colors">+ Nouvelle facture</Link>
+            <Link to="/tasks" search={{ task: undefined }} className="p-4 border border-border/60 rounded-md hover:border-accent transition-colors">+ Nouvelle tâche</Link>
+            <Link to="/finance" search={{ invoice: undefined }} className="p-4 border border-border/60 rounded-md hover:border-accent transition-colors">+ Nouvelle facture</Link>
           </CardContent>
         </Card>
       </div>

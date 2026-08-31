@@ -1,14 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Clock, ListTodo, Receipt, Timer } from "lucide-react";
+import { ArrowLeft, Clock, ListTodo, Receipt, RotateCcw, Timer } from "lucide-react";
 import { Suspense } from "react";
+import { toast } from "sonner";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
 import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
+import { TimeSummaryCards, afterReset } from "@/components/time-summary";
 
 const projectQuery = (id: string) =>
   queryOptions({
@@ -85,13 +87,15 @@ function ProjectDashboard({ id }: { id: string }) {
 
 function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }) {
   const { timer, elapsedMs, elapsedMinutes } = useActiveTimer();
+  const qc = useQueryClient();
   const taskIds = new Set(data.tasks.map((t: any) => t.id));
   const timerHere =
     timer && (timer.projectId === id || (timer.taskId && taskIds.has(timer.taskId))) ? timer : null;
   const liveMinutes = timerHere ? elapsedMinutes : 0;
+  const entries = afterReset(data.entries as any[], p.time_reset_at);
 
   const totalMinutes =
-    data.entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0) + liveMinutes;
+    entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0) + liveMinutes;
   const doneTasks = data.tasks.filter((t: any) => t.status === "done").length;
   const lateTasks = data.tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== "done").length;
   const billed = data.invoices.filter((i: any) => i.kind === "invoice").reduce((s: number, i: any) => s + Number(i.total || 0), 0);
@@ -100,13 +104,30 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
   const timeValue = rate > 0 ? (totalMinutes / 60) * rate : null;
 
   const byTask = new Map<string, number>();
-  for (const e of data.entries as any[]) {
+  for (const e of entries as any[]) {
     const key = e.task_id ?? "__none__";
     byTask.set(key, (byTask.get(key) ?? 0) + Number(e.minutes || 0));
   }
   if (timerHere && liveMinutes > 0) {
     const key = timerHere.taskId ?? "__none__";
     byTask.set(key, (byTask.get(key) ?? 0) + liveMinutes);
+  }
+
+  async function resetCounter() {
+    if (!confirm("Remettre le compteur de temps de ce projet à zéro ? L'historique est conservé mais ne sera plus compté.")) return;
+    const { error } = await supabase.from("projects").update({ time_reset_at: new Date().toISOString() } as any).eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Compteur remis à zéro.");
+    qc.invalidateQueries({ queryKey: ["project-dashboard", id] });
+    qc.invalidateQueries({ queryKey: ["client-dashboard"] });
+  }
+
+  async function undoReset() {
+    const { error } = await supabase.from("projects").update({ time_reset_at: null } as any).eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Historique complet réactivé.");
+    qc.invalidateQueries({ queryKey: ["project-dashboard", id] });
+    qc.invalidateQueries({ queryKey: ["client-dashboard"] });
   }
 
   const kpis = [
@@ -156,6 +177,27 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
           </Card>
         ))}
       </div>
+
+      <div className="space-y-2">
+        <TimeSummaryCards entries={entries as any[]} liveMinutes={liveMinutes} />
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          {p.time_reset_at ? (
+            <>
+              <span>Compteur remis à zéro le {new Date(p.time_reset_at).toLocaleDateString("fr-FR")}</span>
+              <button type="button" onClick={undoReset} className="hover:text-accent underline underline-offset-4">
+                Réafficher tout l'historique
+              </button>
+            </>
+          ) : (
+            <span>Toutes les heures enregistrées sont comptées.</span>
+          )}
+          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={resetCounter}>
+            <RotateCcw className="h-4 w-4 mr-1" /> Remettre le compteur à zéro
+          </Button>
+        </div>
+      </div>
+
+
 
       {(timeValue !== null || spent > 0) && (
         <Card>

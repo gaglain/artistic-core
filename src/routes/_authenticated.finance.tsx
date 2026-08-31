@@ -571,7 +571,7 @@ function InvoicesTab() {
 
   function closeEditing() {
     setEditing(null);
-    if (invoiceParam) navigate({ search: {}, replace: true });
+    if (invoiceParam) navigate({ search: { invoice: undefined }, replace: true });
   }
 
   const doSend = useServerFn(sendInvoiceEmail);

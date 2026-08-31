@@ -7,6 +7,7 @@ import { Briefcase, ListTodo, Receipt, Timer } from "lucide-react";
 import { useActiveTimer, formatDuration } from "@/hooks/use-active-timer";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
 import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
+import { TimeSummaryCards, computePeriods } from "@/components/time-summary";
 
 function euros(n: number) {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
@@ -22,9 +23,9 @@ export const clientDashboardQuery = (id: string) =>
     queryKey: ["client-dashboard", id],
     queryFn: async () => {
       const [projects, tasks, entries, invoices, opportunities] = await Promise.all([
-        supabase.from("projects").select("id,title,status,activity_type,due_date").eq("client_id", id).order("created_at", { ascending: false }),
+        supabase.from("projects").select("id,title,status,activity_type,due_date,time_reset_at").eq("client_id", id).order("created_at", { ascending: false }),
         supabase.from("tasks").select("id,title,status,priority,due_date,project_id").eq("client_id", id),
-        supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id").eq("client_id", id),
+        supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id,occurred_on,created_at").eq("client_id", id),
         supabase.from("invoices").select("id,number,kind,status,total,issue_date").eq("client_id", id).order("issue_date", { ascending: false }),
         supabase.from("opportunities").select("id,title,stage,amount").eq("client_id", id),
       ]);
@@ -34,7 +35,7 @@ export const clientDashboardQuery = (id: string) =>
       if (projectIds.length) {
         const [t, e] = await Promise.all([
           supabase.from("tasks").select("id,title,status,priority,due_date,project_id").in("project_id", projectIds),
-          supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id").in("project_id", projectIds),
+          supabase.from("task_time_entries").select("minutes,project_id,task_id,client_id,occurred_on,created_at").in("project_id", projectIds),
         ]);
         projectTasks = t.data ?? [];
         projectEntries = e.data ?? [];
@@ -67,8 +68,16 @@ export function ClientDashboard({ id }: { id: string }) {
       : null;
   const liveMinutes = timerHere ? elapsedMinutes : 0;
 
+  const resetMap = new Map<string, string | null>(data.projects.map((p: any) => [p.id, p.time_reset_at ?? null]));
+  const entries = (data.entries as any[]).filter((e) => {
+    const r = e.project_id ? resetMap.get(e.project_id) : null;
+    if (!r) return true;
+    const raw = e.created_at ?? e.occurred_on;
+    return !raw || new Date(raw).getTime() >= new Date(r).getTime();
+  });
+
   const totalMinutes =
-    data.entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0) + liveMinutes;
+    entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0) + liveMinutes;
   const doneTasks = data.tasks.filter((t: any) => t.status === "done").length;
   const lateTasks = data.tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== "done").length;
   const activeProjects = data.projects.filter((p: any) => !["archived", "published"].includes(p.status)).length;
@@ -77,9 +86,11 @@ export function ClientDashboard({ id }: { id: string }) {
   const pipeline = data.opportunities.filter((o: any) => !["won", "lost"].includes(o.stage)).reduce((s: number, o: any) => s + Number(o.amount || 0), 0);
 
   const minutesByProject = new Map<string, number>();
-  for (const e of data.entries as any[]) {
+  const entriesByProject = new Map<string, any[]>();
+  for (const e of entries as any[]) {
     const key = e.project_id ?? "__none__";
     minutesByProject.set(key, (minutesByProject.get(key) ?? 0) + Number(e.minutes || 0));
+    entriesByProject.set(key, [...(entriesByProject.get(key) ?? []), e]);
   }
   if (timerHere && liveMinutes > 0) {
     const key = timerHere.projectId ?? "__none__";
@@ -119,6 +130,8 @@ export function ClientDashboard({ id }: { id: string }) {
         ))}
       </div>
 
+      <TimeSummaryCards entries={entries} liveMinutes={liveMinutes} title="Temps par période — tous projets" />
+
       <Card>
         <CardContent className="p-5 grid sm:grid-cols-3 gap-4 text-sm">
           <div><div className="text-muted-foreground text-xs uppercase tracking-wider">CA encaissé</div><div className="font-serif text-2xl">{euros(collected)}</div></div>
@@ -134,21 +147,30 @@ export function ClientDashboard({ id }: { id: string }) {
             <p className="text-sm text-muted-foreground">Aucun projet pour ce client.</p>
           ) : (
             <ul className="divide-y divide-border/60">
+              <li className="hidden sm:grid grid-cols-[1fr_repeat(4,5.5rem)] gap-2 pb-2 text-[11px] uppercase tracking-wider text-muted-foreground">
+                <span>Projet</span><span className="text-right">Semaine</span><span className="text-right">Mois</span><span className="text-right">Année</span><span className="text-right">Total</span>
+              </li>
               {data.projects.map((p: any) => {
                 const pTasks = data.tasks.filter((t: any) => t.project_id === p.id);
+                const live = timerHere && timerHere.projectId === p.id ? liveMinutes : 0;
+                const per = computePeriods(entriesByProject.get(p.id) ?? [], live);
                 return (
-                  <li key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <li key={p.id} className="py-3 grid gap-2 sm:grid-cols-[1fr_repeat(4,5.5rem)] sm:items-center text-sm">
                     <div className="min-w-0">
                       <Link to="/projects/$id" params={{ id: p.id }} className="hover:text-accent underline-offset-4 hover:underline">{p.title}</Link>
                       <div className="text-xs text-muted-foreground">
                         {pTasks.filter((t: any) => t.status === "done").length}/{pTasks.length} tâches · {p.activity_type ?? "—"}
+                        {p.time_reset_at ? ` · remis à zéro le ${new Date(p.time_reset_at).toLocaleDateString("fr-FR")}` : ""}
+                      </div>
+                      <div className="mt-1 flex items-center gap-3">
+                        <Badge variant="secondary">{p.status}</Badge>
+                        <QuickEditButton entity="project" row={p} label={`Édition rapide de ${p.title}`} />
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-xs text-muted-foreground">{formatMinutes(minutesByProject.get(p.id) ?? 0)}</span>
-                      <Badge variant="secondary">{p.status}</Badge>
-                      <QuickEditButton entity="project" row={p} label={`Édition rapide de ${p.title}`} />
-                    </div>
+                    <span className="text-xs text-muted-foreground sm:text-right tabular-nums">{formatMinutes(per.week)}</span>
+                    <span className="text-xs text-muted-foreground sm:text-right tabular-nums">{formatMinutes(per.month)}</span>
+                    <span className="text-xs text-muted-foreground sm:text-right tabular-nums">{formatMinutes(per.year)}</span>
+                    <span className="text-xs sm:text-right tabular-nums">{formatMinutes(minutesByProject.get(p.id) ?? 0)}</span>
                   </li>
                 );
               })}
