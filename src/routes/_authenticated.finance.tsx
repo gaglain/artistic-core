@@ -1074,13 +1074,13 @@ function InvoiceEditor({
         issue_date: issueDate || new Date().toISOString().slice(0, 10),
       };
       let invoiceId = invoice?.id;
+      const finalNumber = number.trim() || buildNumber(effectiveKind, settings, existingInvoices ?? []);
       if (isNew) {
-        const number = `${effectiveKind === "quote" ? "D" : "F"}-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-        const { data: created, error } = await supabase.from("invoices").insert({ ...payload, number }).select("id").single();
+        const { data: created, error } = await supabase.from("invoices").insert({ ...payload, number: finalNumber }).select("id").single();
         if (error) throw error;
         invoiceId = created.id;
       } else {
-        const { error } = await supabase.from("invoices").update(payload).eq("id", invoice.id);
+        const { error } = await supabase.from("invoices").update({ ...payload, number: finalNumber }).eq("id", invoice.id);
         if (error) throw error;
         await supabase.from("invoice_items").delete().eq("invoice_id", invoice.id);
       }
