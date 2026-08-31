@@ -178,6 +178,27 @@ function ProjectDashboardBody({ id, data, p }: { id: string; data: any; p: any }
         ))}
       </div>
 
+      <div className="space-y-2">
+        <TimeSummaryCards entries={entries as any[]} liveMinutes={liveMinutes} />
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          {p.time_reset_at ? (
+            <>
+              <span>Compteur remis à zéro le {new Date(p.time_reset_at).toLocaleDateString("fr-FR")}</span>
+              <button type="button" onClick={undoReset} className="hover:text-accent underline underline-offset-4">
+                Réafficher tout l'historique
+              </button>
+            </>
+          ) : (
+            <span>Toutes les heures enregistrées sont comptées.</span>
+          )}
+          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={resetCounter}>
+            <RotateCcw className="h-4 w-4 mr-1" /> Remettre le compteur à zéro
+          </Button>
+        </div>
+      </div>
+
+
+
       {(timeValue !== null || spent > 0) && (
         <Card>
           <CardContent className="p-5 grid sm:grid-cols-3 gap-4 text-sm">
