@@ -67,8 +67,16 @@ export function ClientDashboard({ id }: { id: string }) {
       : null;
   const liveMinutes = timerHere ? elapsedMinutes : 0;
 
+  const resetMap = new Map<string, string | null>(data.projects.map((p: any) => [p.id, p.time_reset_at ?? null]));
+  const entries = (data.entries as any[]).filter((e) => {
+    const r = e.project_id ? resetMap.get(e.project_id) : null;
+    if (!r) return true;
+    const raw = e.created_at ?? e.occurred_on;
+    return !raw || new Date(raw).getTime() >= new Date(r).getTime();
+  });
+
   const totalMinutes =
-    data.entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0) + liveMinutes;
+    entries.reduce((s: number, e: any) => s + Number(e.minutes || 0), 0) + liveMinutes;
   const doneTasks = data.tasks.filter((t: any) => t.status === "done").length;
   const lateTasks = data.tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== "done").length;
   const activeProjects = data.projects.filter((p: any) => !["archived", "published"].includes(p.status)).length;
@@ -77,9 +85,11 @@ export function ClientDashboard({ id }: { id: string }) {
   const pipeline = data.opportunities.filter((o: any) => !["won", "lost"].includes(o.stage)).reduce((s: number, o: any) => s + Number(o.amount || 0), 0);
 
   const minutesByProject = new Map<string, number>();
-  for (const e of data.entries as any[]) {
+  const entriesByProject = new Map<string, any[]>();
+  for (const e of entries as any[]) {
     const key = e.project_id ?? "__none__";
     minutesByProject.set(key, (minutesByProject.get(key) ?? 0) + Number(e.minutes || 0));
+    entriesByProject.set(key, [...(entriesByProject.get(key) ?? []), e]);
   }
   if (timerHere && liveMinutes > 0) {
     const key = timerHere.projectId ?? "__none__";
