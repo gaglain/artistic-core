@@ -132,6 +132,8 @@ function ClientInfoTab({ id }: { id: string }) {
       bic: get("bic"),
       payment_terms_days: f.get("payment_terms_days") ? Number(f.get("payment_terms_days")) : null,
       default_hourly_rate: f.get("default_hourly_rate") ? Number(f.get("default_hourly_rate")) : null,
+      uses_umbrella: f.get("uses_umbrella") === "on",
+      umbrella_fee_percent: f.get("umbrella_fee_percent") ? Number(f.get("umbrella_fee_percent")) : 0,
       billing_address_line1: get("billing_address_line1"),
       billing_address_line2: get("billing_address_line2"),
       billing_postal_code: get("billing_postal_code"),
