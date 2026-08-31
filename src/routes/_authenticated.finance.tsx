@@ -634,6 +634,48 @@ function InvoicesTab() {
     qc.invalidateQueries({ queryKey: ["invoices"] });
   }
 
+  async function duplicate(src: any) {
+    setBusy(src.id);
+    try {
+      const number = buildNumber(src.kind, settings, data as any[]);
+      const { data: copy, error } = await supabase.from("invoices").insert({
+        number,
+        kind: src.kind,
+        client_id: src.client_id,
+        project_id: src.project_id,
+        status: src.kind === "quote" ? "draft" : "to_send",
+        issue_date: new Date().toISOString().slice(0, 10),
+        due_date: src.due_date,
+        currency: src.currency,
+        subtotal: src.subtotal,
+        tax_rate: src.tax_rate,
+        tax_amount: src.tax_amount,
+        total: src.total,
+        discount_type: src.discount_type ?? "percent",
+        discount_value: src.discount_value ?? 0,
+        discount_amount: src.discount_amount ?? 0,
+        uses_umbrella: src.uses_umbrella ?? false,
+        umbrella_fee_percent: src.umbrella_fee_percent ?? 0,
+        notes: src.notes,
+      }).select("*").single();
+      if (error) throw error;
+      const { data: items } = await supabase
+        .from("invoice_items")
+        .select("description,quantity,unit_price,discount_percent,tax_rate,total,position")
+        .eq("invoice_id", src.id);
+      if (items && items.length > 0) {
+        await supabase.from("invoice_items").insert(items.map((it: any) => ({ ...it, invoice_id: copy.id })));
+      }
+      await qc.invalidateQueries({ queryKey: ["invoices"] });
+      toast.success(`Dupliqué en ${number}.`);
+      setEditing(copy);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Duplication impossible.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function convertToInvoice(quote: any) {
     setBusy(quote.id);
     try {
