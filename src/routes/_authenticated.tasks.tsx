@@ -916,9 +916,25 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
             <div><Label htmlFor="d-rate">Taux €/h</Label><Input id="d-rate" name="hourly_rate" type="number" min={0} step={1} defaultValue={task.hourly_rate ?? ""} placeholder={task.project?.default_hourly_rate ? `projet: ${task.project.default_hourly_rate}€` : ""} /></div>
           </div>
           <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setPdfPreview({
+                  html: buildTasksPdfHtml([{ ...task, description: descHtml }], STATUS_LABEL),
+                  title: `Tâche — ${task.title}`,
+                })
+              }
+            >
+              <FileDown className="h-4 w-4 mr-1" /> PDF
+            </Button>
             <Button type="submit" className="bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
           </DialogFooter>
         </form>
+
+        {pdfPreview && (
+          <PdfPreviewDialog html={pdfPreview.html} title={pdfPreview.title} onClose={() => setPdfPreview(null)} />
+        )}
 
         <TaskAttachments taskId={task.id} />
 
