@@ -11,11 +11,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Trash2, Clock, Timer, ArrowUp, ArrowDown } from "lucide-react";
+import { Plus, Trash2, Clock, Timer, ArrowUp, ArrowDown, FileDown } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { NotionImportDialog } from "@/components/notion-import-dialog";
 import { TaskAttachments } from "@/components/task-attachments";
+import { PdfPreviewDialog, buildTasksPdfHtml } from "@/components/pdf-preview-dialog";
 
 const tasksQuery = queryOptions({
   queryKey: ["tasks"],
@@ -110,6 +111,7 @@ function TasksModule() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [createDesc, setCreateDesc] = useState("");
+  const [pdfPreview, setPdfPreview] = useState<{ html: string; title: string } | null>(null);
 
   useEffect(() => {
     if (!taskParam) return;
@@ -466,6 +468,21 @@ function TasksModule() {
             </DialogContent>
           </Dialog>
           <div className="ml-2"><NotionImportDialog projects={projects as any} /></div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ml-2"
+            title="Exporter les tâches affichées en PDF (avec descriptions)"
+            onClick={() =>
+              setPdfPreview({
+                html: buildTasksPdfHtml(filtered as any[], STATUS_LABEL),
+                title: `Tâches (${filtered.length})`,
+              })
+            }
+          >
+            <FileDown className="h-4 w-4 mr-1" /> Export PDF
+          </Button>
         </div>
 
         <TabsContent value="list">
@@ -496,11 +513,31 @@ function TasksModule() {
         projects={projects}
       />
 
+      {pdfPreview && (
+        <PdfPreviewDialog html={pdfPreview.html} title={pdfPreview.title} onClose={() => setPdfPreview(null)} />
+      )}
+
       {selected.size > 0 && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-card border border-border shadow-lg rounded-full px-4 py-2 flex items-center gap-3">
           <span className="text-sm font-medium">{selected.size} sélectionnée{selected.size > 1 ? "s" : ""}</span>
           <div className="h-4 w-px bg-border" />
           <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)} disabled={bulkBusy}>Modifier</Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={bulkBusy}
+            onClick={() =>
+              setPdfPreview({
+                html: buildTasksPdfHtml(
+                  (filtered as any[]).filter((t) => selected.has(t.id)),
+                  STATUS_LABEL,
+                ),
+                title: `Tâches sélectionnées (${selected.size})`,
+              })
+            }
+          >
+            <FileDown className="h-3.5 w-3.5 mr-1" /> PDF
+          </Button>
           <Button size="sm" variant="outline" onClick={bulkDelete} disabled={bulkBusy} className="text-destructive hover:text-destructive">
             <Trash2 className="h-3.5 w-3.5 mr-1" /> Supprimer
           </Button>
@@ -769,6 +806,7 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
   const qc = useQueryClient();
   const open = !!task;
   const [descHtml, setDescHtml] = useState<string>("");
+  const [pdfPreview, setPdfPreview] = useState<{ html: string; title: string } | null>(null);
   useEffect(() => { setDescHtml(task?.description ?? ""); }, [task?.id]);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -879,9 +917,25 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
             <div><Label htmlFor="d-rate">Taux €/h</Label><Input id="d-rate" name="hourly_rate" type="number" min={0} step={1} defaultValue={task.hourly_rate ?? ""} placeholder={task.project?.default_hourly_rate ? `projet: ${task.project.default_hourly_rate}€` : ""} /></div>
           </div>
           <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setPdfPreview({
+                  html: buildTasksPdfHtml([{ ...task, description: descHtml }], STATUS_LABEL),
+                  title: `Tâche — ${task.title}`,
+                })
+              }
+            >
+              <FileDown className="h-4 w-4 mr-1" /> PDF
+            </Button>
             <Button type="submit" className="bg-accent hover:bg-accent/90 text-accent-foreground">Enregistrer</Button>
           </DialogFooter>
         </form>
+
+        {pdfPreview && (
+          <PdfPreviewDialog html={pdfPreview.html} title={pdfPreview.title} onClose={() => setPdfPreview(null)} />
+        )}
 
         <TaskAttachments taskId={task.id} />
 
