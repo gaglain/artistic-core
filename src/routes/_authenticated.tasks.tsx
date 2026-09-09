@@ -468,6 +468,21 @@ function TasksModule() {
             </DialogContent>
           </Dialog>
           <div className="ml-2"><NotionImportDialog projects={projects as any} /></div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ml-2"
+            title="Exporter les tâches affichées en PDF (avec descriptions)"
+            onClick={() =>
+              setPdfPreview({
+                html: buildTasksPdfHtml(filtered as any[], STATUS_LABEL),
+                title: `Tâches (${filtered.length})`,
+              })
+            }
+          >
+            <FileDown className="h-4 w-4 mr-1" /> Export PDF
+          </Button>
         </div>
 
         <TabsContent value="list">
@@ -503,6 +518,22 @@ function TasksModule() {
           <span className="text-sm font-medium">{selected.size} sélectionnée{selected.size > 1 ? "s" : ""}</span>
           <div className="h-4 w-px bg-border" />
           <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)} disabled={bulkBusy}>Modifier</Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={bulkBusy}
+            onClick={() =>
+              setPdfPreview({
+                html: buildTasksPdfHtml(
+                  (filtered as any[]).filter((t) => selected.has(t.id)),
+                  STATUS_LABEL,
+                ),
+                title: `Tâches sélectionnées (${selected.size})`,
+              })
+            }
+          >
+            <FileDown className="h-3.5 w-3.5 mr-1" /> PDF
+          </Button>
           <Button size="sm" variant="outline" onClick={bulkDelete} disabled={bulkBusy} className="text-destructive hover:text-destructive">
             <Trash2 className="h-3.5 w-3.5 mr-1" /> Supprimer
           </Button>
