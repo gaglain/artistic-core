@@ -11,11 +11,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Trash2, Clock, Timer, ArrowUp, ArrowDown } from "lucide-react";
+import { Plus, Trash2, Clock, Timer, ArrowUp, ArrowDown, FileDown } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { NotionImportDialog } from "@/components/notion-import-dialog";
 import { TaskAttachments } from "@/components/task-attachments";
+import { PdfPreviewDialog, buildTasksPdfHtml } from "@/components/pdf-preview-dialog";
 
 const tasksQuery = queryOptions({
   queryKey: ["tasks"],
@@ -110,6 +111,7 @@ function TasksModule() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [createDesc, setCreateDesc] = useState("");
+  const [pdfPreview, setPdfPreview] = useState<{ html: string; title: string } | null>(null);
 
   useEffect(() => {
     if (!taskParam) return;
