@@ -513,6 +513,10 @@ function TasksModule() {
         projects={projects}
       />
 
+      {pdfPreview && (
+        <PdfPreviewDialog html={pdfPreview.html} title={pdfPreview.title} onClose={() => setPdfPreview(null)} />
+      )}
+
       {selected.size > 0 && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-card border border-border shadow-lg rounded-full px-4 py-2 flex items-center gap-3">
           <span className="text-sm font-medium">{selected.size} sélectionnée{selected.size > 1 ? "s" : ""}</span>
