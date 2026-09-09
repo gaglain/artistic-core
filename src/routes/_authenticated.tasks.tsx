@@ -806,6 +806,7 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
   const qc = useQueryClient();
   const open = !!task;
   const [descHtml, setDescHtml] = useState<string>("");
+  const [pdfPreview, setPdfPreview] = useState<{ html: string; title: string } | null>(null);
   useEffect(() => { setDescHtml(task?.description ?? ""); }, [task?.id]);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
