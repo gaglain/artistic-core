@@ -14,6 +14,7 @@ const TASK_STATUSES: [string, string][] = [
   ["review", "En revue"],
   ["recurring", "Récurrent / Journalier"],
   ["done", "Terminé"],
+  ["archived", "Archivée"],
 ];
 const TASK_PRIORITIES: [string, string][] = [
   ["low", "Basse"],

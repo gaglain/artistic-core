@@ -50,13 +50,14 @@ export const Route = createFileRoute("/_authenticated/tasks")({
   component: TasksPage,
 });
 
-const STATUSES = ["todo", "in_progress", "review", "recurring", "done"];
+const STATUSES = ["todo", "in_progress", "review", "recurring", "done", "archived"];
 const STATUS_LABEL: Record<string, string> = {
   todo: "À faire",
   in_progress: "En cours",
   review: "En revue",
   recurring: "Récurrent / Journalier",
   done: "Terminé",
+  archived: "Archivée",
 };
 
 function totalMinutes(t: any): number {
@@ -130,12 +131,12 @@ function TasksModule() {
       if (fProject !== "all" && (t.project_id ?? "") !== fProject) return false;
       if (fClient !== "all" && (t.project?.client_id ?? "") !== fClient) return false;
       if (fPriority !== "all" && (t.priority ?? "normal") !== fPriority) return false;
-      if (fStatus === "open" && t.status === "done") return false;
+      if (fStatus === "open" && ["done", "archived"].includes(t.status)) return false;
       else if (fStatus !== "all" && fStatus !== "open" && t.status !== fStatus) return false;
       if (fDue !== "all") {
         const d = t.due_date ? new Date(t.due_date) : null;
         if (fDue === "none" && d) return false;
-        if (fDue === "overdue" && (!d || d >= startToday || t.status === "done")) return false;
+        if (fDue === "overdue" && (!d || d >= startToday || ["done", "archived"].includes(t.status))) return false;
         if (fDue === "today" && (!d || d < startToday || d >= endToday)) return false;
         if (fDue === "week" && (!d || d < startToday || d >= endWeek)) return false;
       }
