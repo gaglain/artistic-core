@@ -149,7 +149,6 @@ export function TaskAttachments({ taskId }: { taskId: string }) {
             multiple
             className="hidden"
             onChange={handleUpload}
-            accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
           />
           <Button type="button" size="sm" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()}>
             {uploading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Paperclip className="h-4 w-4 mr-1" />}
@@ -161,7 +160,7 @@ export function TaskAttachments({ taskId }: { taskId: string }) {
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Chargement…</p>
       ) : docs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aucune pièce jointe. PDF, images et documents (max 20 Mo).</p>
+        <p className="text-sm text-muted-foreground">Aucune pièce jointe. Tous types de fichiers acceptés (max 20 Mo).</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {docs.map((d) => (
