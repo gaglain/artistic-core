@@ -852,6 +852,7 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
     toast.success("Tâche mise à jour.");
     qc.invalidateQueries({ queryKey: ["tasks"] });
     qc.invalidateQueries({ queryKey: ["task-description", task.id] });
+    onClose();
   }
 
   async function addEntry(e: React.FormEvent<HTMLFormElement>) {
