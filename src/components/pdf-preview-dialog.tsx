@@ -138,10 +138,15 @@ export function buildTasksPdfHtml(tasks: any[], statusLabel: Record<string, stri
 <title>Export des tâches</title>
 <style>
   * { box-sizing: border-box; }
-  body { font-family: Georgia, 'Times New Roman', serif; color: #1c1917; margin: 0; padding: 40px 48px; background: #fff; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #1c1917; padding: 40px 48px; background: #fff; }
+  body > *:first-child { margin-top: 0; break-before: avoid-page; page-break-before: avoid; }
+  h1 { font-size: 26px; margin: 0 0 4px; break-after: avoid-page; page-break-after: avoid; }
   .sub { color: #78716c; font-size: 12px; margin: 0 0 28px; }
-  .task { border: 1px solid #e7e5e4; border-radius: 8px; padding: 16px 20px; margin-bottom: 14px; page-break-inside: avoid; }
+  .task { border: 1px solid #e7e5e4; border-radius: 8px; padding: 16px 20px; margin-bottom: 14px; break-inside: avoid-page; page-break-inside: avoid; }
+  .task:first-of-type { break-before: avoid-page; page-break-before: avoid; }
+  .desc > *:first-child { margin-top: 0; }
+  .desc > *:empty { display: none; }
   .task-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   h2 { font-size: 17px; margin: 0; }
   .badge { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; background: #f5f5f4; border: 1px solid #e7e5e4; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
