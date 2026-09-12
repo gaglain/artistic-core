@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
+import { useSuspenseQuery, useQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,9 +23,19 @@ const tasksQuery = queryOptions({
   queryFn: async () =>
     (await supabase
       .from("tasks")
-      .select("*, project:projects(id,title,default_hourly_rate,client_id,client:clients(id,name)), time_entries:task_time_entries(id,minutes,occurred_on,note)")
+      .select("id,title,project_id,client_id,assignee_id,status,priority,due_date,completed_at,tags,is_recurring,created_at,updated_at,estimated_minutes,hourly_rate, project:projects(id,title,default_hourly_rate,client_id,client:clients(id,name)), time_entries:task_time_entries(id,minutes,occurred_on,note)")
       .order("created_at", { ascending: false })).data ?? [],
 });
+
+// Les descriptions (HTML riche, parfois lourd) ne sont chargées qu'à la demande.
+async function fetchDescriptions(ids: string[]): Promise<Record<string, string>> {
+  const map: Record<string, string> = {};
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data } = await supabase.from("tasks").select("id,description").in("id", ids.slice(i, i + 100));
+    for (const row of data ?? []) map[row.id] = row.description ?? "";
+  }
+  return map;
+}
 const projectsListQuery = queryOptions({
   queryKey: ["projects-simple"],
   queryFn: async () => (await supabase.from("projects").select("id,title,default_hourly_rate").order("title")).data ?? [],
