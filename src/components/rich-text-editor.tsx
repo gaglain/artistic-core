@@ -565,7 +565,14 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
         <div
           className="absolute z-40 flex items-center gap-0.5 rounded-md border border-border bg-popover px-1 py-1 shadow-md"
           style={{ top: Math.max(0, tableUI.top), left: tableUI.left }}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => {
+            // Preserve the editor selection for commands, but never cancel the
+            // native file input action: desktop browsers otherwise suppress
+            // the image chooser entirely.
+            if (!(e.target instanceof HTMLInputElement && e.target.type === "file")) {
+              e.preventDefault();
+            }
+          }}
         >
           <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => addRow("above")} aria-label="Ligne au-dessus" title="Ligne au-dessus"><ArrowUpToLine className="h-4 w-4" /></Button>
           <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => addRow("below")} aria-label="Ligne en-dessous" title="Ligne en-dessous"><ArrowDownToLine className="h-4 w-4" /></Button>
