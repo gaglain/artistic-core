@@ -157,8 +157,10 @@ export function buildTasksPdfHtml(tasks: any[], statusLabel: Record<string, stri
   .desc ul, .desc ol { padding-left: 20px; margin: 6px 0; }
   .desc h1, .desc h2, .desc h3 { font-size: 15px; margin: 10px 0 4px; }
   .desc img { max-width: 100%; height: auto; }
+  @page { size: A4; margin: 12mm; }
   @media print {
-    body { padding: 20px 24px; }
+    html, body { height: auto; }
+    body { padding: 0; }
     .task { border-radius: 0; }
   }
 </style>
