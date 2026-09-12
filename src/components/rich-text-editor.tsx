@@ -204,6 +204,25 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     fileRef.current?.click();
   }
 
+  function rememberSlashImagePosition() {
+    const range = slashRangeRef.current;
+    if (range) savedRangeRef.current = range.cloneRange();
+  }
+
+  function removeSlashCommand() {
+    const range = savedRangeRef.current;
+    if (range) {
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      document.execCommand("delete", false);
+      saveSelection();
+      if (ref.current) onChange(ref.current.innerHTML);
+    }
+    setSlashOpen(false);
+    setSlashQuery("");
+  }
+
   // Recompress large images client-side (photos de téléphone dépassent souvent la limite d'envoi).
   async function fileToDataUrl(file: File): Promise<string> {
     if (file.size <= 1024 * 1024) {
@@ -254,6 +273,14 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    void uploadAndInsert(file, "<p><br/></p>");
+  }
+
+  function onSlashImageChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    removeSlashCommand();
     void uploadAndInsert(file, "<p><br/></p>");
   }
 
@@ -562,24 +589,48 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
               const Icon = it.icon;
               const active = i === slashIndex;
               return (
-                <button
-                  key={it.key}
-                  type="button"
-                  onMouseEnter={() => setSlashIndex(i)}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    runSlash(it);
-                  }}
-                  className={`w-full flex items-center gap-2 px-2 py-1.5 text-left text-sm ${active ? "bg-accent/10" : "hover:bg-secondary"}`}
-                >
-                  <span className="flex h-7 w-7 items-center justify-center rounded border border-border/60 bg-background">
-                    <Icon className="h-4 w-4 text-muted-foreground" />
-                  </span>
-                  <span className="flex-1">
-                    <span className="block leading-tight">{it.label}</span>
-                    <span className="block text-xs text-muted-foreground leading-tight">{it.hint}</span>
-                  </span>
-                </button>
+                it.key === "image" ? (
+                  <label
+                    key={it.key}
+                    onMouseEnter={() => setSlashIndex(i)}
+                    className={`relative w-full flex cursor-pointer items-center gap-2 px-2 py-1.5 text-left text-sm ${active ? "bg-accent/10" : "hover:bg-secondary"}`}
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      onPointerDown={rememberSlashImagePosition}
+                      onChange={onSlashImageChosen}
+                      aria-label="Choisir une image depuis votre appareil"
+                    />
+                    <span className="flex h-7 w-7 items-center justify-center rounded border border-border/60 bg-background">
+                      <Icon className="h-4 w-4 text-muted-foreground" />
+                    </span>
+                    <span className="flex-1">
+                      <span className="block leading-tight">{it.label}</span>
+                      <span className="block text-xs text-muted-foreground leading-tight">{it.hint}</span>
+                    </span>
+                  </label>
+                ) : (
+                  <button
+                    key={it.key}
+                    type="button"
+                    onMouseEnter={() => setSlashIndex(i)}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      runSlash(it);
+                    }}
+                    className={`w-full flex items-center gap-2 px-2 py-1.5 text-left text-sm ${active ? "bg-accent/10" : "hover:bg-secondary"}`}
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded border border-border/60 bg-background">
+                      <Icon className="h-4 w-4 text-muted-foreground" />
+                    </span>
+                    <span className="flex-1">
+                      <span className="block leading-tight">{it.label}</span>
+                      <span className="block text-xs text-muted-foreground leading-tight">{it.hint}</span>
+                    </span>
+                  </button>
+                )
               );
             })}
           </div>
