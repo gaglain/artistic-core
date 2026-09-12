@@ -16,10 +16,38 @@ export function PdfPreviewDialog({
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   function printNow() {
-    const w = iframeRef.current?.contentWindow;
-    if (!w) return;
-    w.focus();
-    w.print();
+    // On imprime depuis un cadre dédié et invisible : cela évite la page
+    // blanche générée par le cadre d'aperçu (hauteur fixe / mise en page écran).
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.position = "fixed";
+    frame.style.right = "0";
+    frame.style.bottom = "0";
+    frame.style.width = "0";
+    frame.style.height = "0";
+    frame.style.border = "0";
+    frame.style.visibility = "hidden";
+    document.body.appendChild(frame);
+
+    const doc = frame.contentDocument;
+    if (!doc) {
+      document.body.removeChild(frame);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const run = () => {
+      const w = frame.contentWindow;
+      if (!w) return;
+      w.focus();
+      w.print();
+      setTimeout(() => frame.remove(), 1000);
+    };
+    // Laisse le temps aux polices et images de se charger.
+    if (frame.contentWindow?.document.readyState === "complete") setTimeout(run, 150);
+    else frame.onload = () => setTimeout(run, 150);
   }
 
   function openInNewTab() {
@@ -110,10 +138,15 @@ export function buildTasksPdfHtml(tasks: any[], statusLabel: Record<string, stri
 <title>Export des tâches</title>
 <style>
   * { box-sizing: border-box; }
-  body { font-family: Georgia, 'Times New Roman', serif; color: #1c1917; margin: 0; padding: 40px 48px; background: #fff; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #1c1917; padding: 40px 48px; background: #fff; }
+  body > *:first-child { margin-top: 0; break-before: avoid-page; page-break-before: avoid; }
+  h1 { font-size: 26px; margin: 0 0 4px; break-after: avoid-page; page-break-after: avoid; }
   .sub { color: #78716c; font-size: 12px; margin: 0 0 28px; }
-  .task { border: 1px solid #e7e5e4; border-radius: 8px; padding: 16px 20px; margin-bottom: 14px; page-break-inside: avoid; }
+  .task { border: 1px solid #e7e5e4; border-radius: 8px; padding: 16px 20px; margin-bottom: 14px; break-inside: avoid-page; page-break-inside: avoid; }
+  .task:first-of-type { break-before: avoid-page; page-break-before: avoid; }
+  .desc > *:first-child { margin-top: 0; }
+  .desc > *:empty { display: none; }
   .task-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   h2 { font-size: 17px; margin: 0; }
   .badge { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; background: #f5f5f4; border: 1px solid #e7e5e4; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
@@ -124,8 +157,10 @@ export function buildTasksPdfHtml(tasks: any[], statusLabel: Record<string, stri
   .desc ul, .desc ol { padding-left: 20px; margin: 6px 0; }
   .desc h1, .desc h2, .desc h3 { font-size: 15px; margin: 10px 0 4px; }
   .desc img { max-width: 100%; height: auto; }
+  @page { size: A4; margin: 12mm; }
   @media print {
-    body { padding: 20px 24px; }
+    html, body { height: auto; }
+    body { padding: 0; }
     .task { border-radius: 0; }
   }
 </style>
