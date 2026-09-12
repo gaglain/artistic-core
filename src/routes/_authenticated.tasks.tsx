@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
+import { useSuspenseQuery, useQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,9 +23,19 @@ const tasksQuery = queryOptions({
   queryFn: async () =>
     (await supabase
       .from("tasks")
-      .select("*, project:projects(id,title,default_hourly_rate,client_id,client:clients(id,name)), time_entries:task_time_entries(id,minutes,occurred_on,note)")
+      .select("id,title,project_id,client_id,assignee_id,status,priority,due_date,completed_at,tags,is_recurring,created_at,updated_at,estimated_minutes,hourly_rate, project:projects(id,title,default_hourly_rate,client_id,client:clients(id,name)), time_entries:task_time_entries(id,minutes,occurred_on,note)")
       .order("created_at", { ascending: false })).data ?? [],
 });
+
+// Les descriptions (HTML riche, parfois lourd) ne sont chargées qu'à la demande.
+async function fetchDescriptions(ids: string[]): Promise<Record<string, string>> {
+  const map: Record<string, string> = {};
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data } = await supabase.from("tasks").select("id,description").in("id", ids.slice(i, i + 100));
+    for (const row of data ?? []) map[row.id] = row.description ?? "";
+  }
+  return map;
+}
 const projectsListQuery = queryOptions({
   queryKey: ["projects-simple"],
   queryFn: async () => (await supabase.from("projects").select("id,title,default_hourly_rate").order("title")).data ?? [],
@@ -127,7 +137,7 @@ function TasksModule() {
     const endWeek = new Date(startToday); endWeek.setDate(endWeek.getDate() + 7);
     const q = search.trim().toLowerCase();
     let list = (data as any[]).filter((t) => {
-      if (q && !(`${t.title ?? ""} ${t.description ?? ""}`.toLowerCase().includes(q))) return false;
+      if (q && !String(t.title ?? "").toLowerCase().includes(q)) return false;
       if (fProject !== "all" && (t.project_id ?? "") !== fProject) return false;
       if (fClient !== "all" && (t.project?.client_id ?? "") !== fClient) return false;
       if (fPriority !== "all" && (t.priority ?? "normal") !== fPriority) return false;
@@ -475,12 +485,13 @@ function TasksModule() {
             size="sm"
             className="ml-2"
             title="Exporter les tâches affichées en PDF (avec descriptions)"
-            onClick={() =>
+            onClick={async () => {
+              const descs = await fetchDescriptions((filtered as any[]).map((t) => t.id));
               setPdfPreview({
-                html: buildTasksPdfHtml(filtered as any[], STATUS_LABEL),
+                html: buildTasksPdfHtml((filtered as any[]).map((t) => ({ ...t, description: descs[t.id] ?? "" })), STATUS_LABEL),
                 title: `Tâches (${filtered.length})`,
-              })
-            }
+              });
+            }}
           >
             <FileDown className="h-4 w-4 mr-1" /> Export PDF
           </Button>
@@ -527,15 +538,14 @@ function TasksModule() {
             size="sm"
             variant="outline"
             disabled={bulkBusy}
-            onClick={() =>
+            onClick={async () => {
+              const sel = (filtered as any[]).filter((t) => selected.has(t.id));
+              const descs = await fetchDescriptions(sel.map((t) => t.id));
               setPdfPreview({
-                html: buildTasksPdfHtml(
-                  (filtered as any[]).filter((t) => selected.has(t.id)),
-                  STATUS_LABEL,
-                ),
+                html: buildTasksPdfHtml(sel.map((t) => ({ ...t, description: descs[t.id] ?? "" })), STATUS_LABEL),
                 title: `Tâches sélectionnées (${selected.size})`,
-              })
-            }
+              });
+            }}
           >
             <FileDown className="h-3.5 w-3.5 mr-1" /> PDF
           </Button>
@@ -808,7 +818,15 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
   const open = !!task;
   const [descHtml, setDescHtml] = useState<string>("");
   const [pdfPreview, setPdfPreview] = useState<{ html: string; title: string } | null>(null);
-  useEffect(() => { setDescHtml(task?.description ?? ""); }, [task?.id]);
+  const { data: fetchedDesc } = useQuery({
+    queryKey: ["task-description", task?.id],
+    enabled: !!task,
+    queryFn: async () => {
+      const { data } = await supabase.from("tasks").select("description").eq("id", task.id).single();
+      return data?.description ?? "";
+    },
+  });
+  useEffect(() => { if (fetchedDesc !== undefined) setDescHtml(fetchedDesc); }, [fetchedDesc, task?.id]);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -833,6 +851,7 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
     if (error) return toast.error(error.message);
     toast.success("Tâche mise à jour.");
     qc.invalidateQueries({ queryKey: ["tasks"] });
+    qc.invalidateQueries({ queryKey: ["task-description", task.id] });
     onClose();
   }
 
