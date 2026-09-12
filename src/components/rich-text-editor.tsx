@@ -181,23 +181,69 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
     insertHTML(`<p data-todo="1"><input type="checkbox" data-todo/> <span>&nbsp;</span></p>`);
   }
 
+  const savedRangeRef = useRef<Range | null>(null);
+
+  function saveSelection() {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && ref.current?.contains(sel.getRangeAt(0).startContainer)) {
+      savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function restoreSelection() {
+    const r = savedRangeRef.current;
+    if (!r) return;
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(r);
+  }
+
   function pickImage() {
+    saveSelection();
     fileRef.current?.click();
   }
 
-  async function uploadAndInsert(file: File, trailing = "") {
-    try {
-      const dataUrl: string = await new Promise((resolve, reject) => {
+  // Recompress large images client-side (photos de téléphone dépassent souvent la limite d'envoi).
+  async function fileToDataUrl(file: File): Promise<string> {
+    if (file.size <= 1024 * 1024) {
+      return await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
         reader.onerror = () => reject(new Error("read failed"));
         reader.readAsDataURL(file);
       });
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => reject(new Error("Format d'image non lisible"));
+        i.src = url;
+      });
+      const MAX = 1920;
+      const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.85);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function uploadAndInsert(file: File, trailing = "") {
+    const t = toast.loading("Envoi de l'image…");
+    try {
+      const dataUrl = await fileToDataUrl(file);
       if (!dataUrl) return;
       const res = await upload({ data: { dataUrl, filename: file.name } });
+      restoreSelection();
       insertHTML(`<p><img src="${res.url}" alt=""/></p>${trailing}`);
+      toast.success("Image insérée.", { id: t });
     } catch (err: any) {
-      toast.error(err?.message || "Échec du téléversement de l'image");
+      toast.error(err?.message || "Échec du téléversement de l'image", { id: t });
     }
   }
 
