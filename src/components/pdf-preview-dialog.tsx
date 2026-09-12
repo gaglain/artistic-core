@@ -16,10 +16,38 @@ export function PdfPreviewDialog({
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   function printNow() {
-    const w = iframeRef.current?.contentWindow;
-    if (!w) return;
-    w.focus();
-    w.print();
+    // On imprime depuis un cadre dédié et invisible : cela évite la page
+    // blanche générée par le cadre d'aperçu (hauteur fixe / mise en page écran).
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.position = "fixed";
+    frame.style.right = "0";
+    frame.style.bottom = "0";
+    frame.style.width = "0";
+    frame.style.height = "0";
+    frame.style.border = "0";
+    frame.style.visibility = "hidden";
+    document.body.appendChild(frame);
+
+    const doc = frame.contentDocument;
+    if (!doc) {
+      document.body.removeChild(frame);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const run = () => {
+      const w = frame.contentWindow;
+      if (!w) return;
+      w.focus();
+      w.print();
+      setTimeout(() => frame.remove(), 1000);
+    };
+    // Laisse le temps aux polices et images de se charger.
+    if (frame.contentWindow?.document.readyState === "complete") setTimeout(run, 150);
+    else frame.onload = () => setTimeout(run, 150);
   }
 
   function openInNewTab() {
