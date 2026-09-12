@@ -115,6 +115,7 @@ function sanitizeHtml(html: string): string {
 }
 
 export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }: Props) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [slashOpen, setSlashOpen] = useState(false);
@@ -148,8 +149,8 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   useEffect(() => {
     if (!slashOpen) return;
     const handler = (e: MouseEvent) => {
-      if (!ref.current) return;
-      if (!ref.current.contains(e.target as Node)) setSlashOpen(false);
+      if (!rootRef.current) return;
+      if (!rootRef.current.contains(e.target as Node)) setSlashOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -226,7 +227,9 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(img.naturalWidth * scale);
       canvas.height = Math.round(img.naturalHeight * scale);
-      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Cette image ne peut pas être préparée");
+      context.drawImage(img, 0, 0, canvas.width, canvas.height);
       return canvas.toDataURL("image/jpeg", 0.85);
     } finally {
       URL.revokeObjectURL(url);
@@ -496,7 +499,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
   const items = filteredItems();
 
   return (
-    <div className="relative rounded-md border border-input bg-background">
+    <div ref={rootRef} className="relative rounded-md border border-input bg-background">
       <div className="flex flex-wrap items-center gap-0.5 border-b border-border/60 px-1 py-1">
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("bold")} aria-label="Gras"><Bold className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("italic")} aria-label="Italique"><Italic className="h-4 w-4" /></Button>
@@ -563,7 +566,10 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
                   key={it.key}
                   type="button"
                   onMouseEnter={() => setSlashIndex(i)}
-                  onClick={() => runSlash(it)}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    runSlash(it);
+                  }}
                   className={`w-full flex items-center gap-2 px-2 py-1.5 text-left text-sm ${active ? "bg-accent/10" : "hover:bg-secondary"}`}
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded border border-border/60 bg-background">
