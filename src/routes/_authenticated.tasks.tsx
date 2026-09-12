@@ -818,7 +818,15 @@ function TaskDetailDialog({ task, onClose, projects }: { task: any | null; onClo
   const open = !!task;
   const [descHtml, setDescHtml] = useState<string>("");
   const [pdfPreview, setPdfPreview] = useState<{ html: string; title: string } | null>(null);
-  useEffect(() => { setDescHtml(task?.description ?? ""); }, [task?.id]);
+  const { data: fetchedDesc } = useQuery({
+    queryKey: ["task-description", task?.id],
+    enabled: !!task,
+    queryFn: async () => {
+      const { data } = await supabase.from("tasks").select("description").eq("id", task.id).single();
+      return data?.description ?? "";
+    },
+  });
+  useEffect(() => { if (fetchedDesc !== undefined) setDescHtml(fetchedDesc); }, [fetchedDesc, task?.id]);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
