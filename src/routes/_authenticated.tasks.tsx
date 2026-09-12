@@ -137,7 +137,7 @@ function TasksModule() {
     const endWeek = new Date(startToday); endWeek.setDate(endWeek.getDate() + 7);
     const q = search.trim().toLowerCase();
     let list = (data as any[]).filter((t) => {
-      if (q && !(`${t.title ?? ""} ${t.description ?? ""}`.toLowerCase().includes(q))) return false;
+      if (q && !String(t.title ?? "").toLowerCase().includes(q)) return false;
       if (fProject !== "all" && (t.project_id ?? "") !== fProject) return false;
       if (fClient !== "all" && (t.project?.client_id ?? "") !== fClient) return false;
       if (fPriority !== "all" && (t.priority ?? "normal") !== fPriority) return false;
@@ -485,12 +485,13 @@ function TasksModule() {
             size="sm"
             className="ml-2"
             title="Exporter les tâches affichées en PDF (avec descriptions)"
-            onClick={() =>
+            onClick={async () => {
+              const descs = await fetchDescriptions((filtered as any[]).map((t) => t.id));
               setPdfPreview({
-                html: buildTasksPdfHtml(filtered as any[], STATUS_LABEL),
+                html: buildTasksPdfHtml((filtered as any[]).map((t) => ({ ...t, description: descs[t.id] ?? "" })), STATUS_LABEL),
                 title: `Tâches (${filtered.length})`,
-              })
-            }
+              });
+            }}
           >
             <FileDown className="h-4 w-4 mr-1" /> Export PDF
           </Button>
@@ -537,15 +538,14 @@ function TasksModule() {
             size="sm"
             variant="outline"
             disabled={bulkBusy}
-            onClick={() =>
+            onClick={async () => {
+              const sel = (filtered as any[]).filter((t) => selected.has(t.id));
+              const descs = await fetchDescriptions(sel.map((t) => t.id));
               setPdfPreview({
-                html: buildTasksPdfHtml(
-                  (filtered as any[]).filter((t) => selected.has(t.id)),
-                  STATUS_LABEL,
-                ),
+                html: buildTasksPdfHtml(sel.map((t) => ({ ...t, description: descs[t.id] ?? "" })), STATUS_LABEL),
                 title: `Tâches sélectionnées (${selected.size})`,
-              })
-            }
+              });
+            }}
           >
             <FileDown className="h-3.5 w-3.5 mr-1" /> PDF
           </Button>
