@@ -582,7 +582,13 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
         <div
           className="absolute z-50 w-64 rounded-md border border-border bg-popover shadow-lg overflow-hidden"
           style={{ top: slashPos.top, left: slashPos.left }}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => {
+            // Keep the caret for editor commands, but allow the image input's
+            // native click. Cancelling it prevents the desktop file chooser.
+            if (!(e.target instanceof HTMLInputElement && e.target.type === "file")) {
+              e.preventDefault();
+            }
+          }}
         >
           <div className="max-h-72 overflow-y-auto py-1">
             {items.map((it, i) => {
