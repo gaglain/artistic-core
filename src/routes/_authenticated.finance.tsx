@@ -1123,6 +1123,53 @@ function InvoiceEditor({
     setLines((prev) => prev.filter((_, i) => i !== idx));
   }
 
+  const [extracting, setExtracting] = useState(false);
+  const extractFn = useServerFn(extractInvoicePdf);
+  const qcEditor = useQueryClient();
+  async function prefillFromPdf(file: File) {
+    if (file.size > 10 * 1024 * 1024) { toast.error("PDF trop lourd (10 Mo max)."); return; }
+    setExtracting(true);
+    const t = toast.loading("Analyse du PDF par l'IA…");
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      const r = await extractFn({ data: { filename: file.name, base64: btoa(bin) } });
+      if (r.number) setNumber(r.number);
+      if (r.issue_date) setIssueDate(r.issue_date);
+      if (r.due_date) setDueDate(r.due_date);
+      const rate = r.tax_rate ?? taxRate;
+      if (r.tax_rate != null) setTaxRate(r.tax_rate);
+      if (r.lines.length) {
+        setLines(r.lines.map((l) => ({ ...emptyLine(rate), ...l })));
+      }
+      // Client : correspondance par email puis par nom, sinon création
+      const norm = (s?: string | null) => (s ?? "").trim().toLowerCase();
+      let match = clients.find((c: any) => r.client_email && norm(c.primary_contact_email) === norm(r.client_email))
+        ?? clients.find((c: any) => r.client_name && norm(c.name) === norm(r.client_name));
+      if (match) setClientId(match.id);
+      else if (r.client_name) {
+        const { data: created, error } = await supabase
+          .from("clients")
+          .insert({ name: r.client_name, primary_contact_email: r.client_email } as any)
+          .select("id")
+          .single();
+        if (!error && created) {
+          setClientId(created.id);
+          qcEditor.invalidateQueries();
+          toast.info(`Nouveau client créé : ${r.client_name}`);
+        }
+      }
+      const extra = [r.client_address && `Adresse client : ${r.client_address}`, r.client_siret && `SIRET client : ${r.client_siret}`].filter(Boolean).join("\n");
+      if (extra && !notes.includes(extra)) setNotes((n) => (n ? n + "\n" : "") + extra);
+      toast.success(`Champs préremplis${r.total != null ? ` (total lu : ${euros(r.total)})` : ""}. Vérifiez avant d'enregistrer.`, { id: t });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Lecture du PDF impossible.", { id: t });
+    } finally {
+      setExtracting(false);
+    }
+  }
+
   async function save() {
     setSaving(true);
     try {
@@ -1239,6 +1286,22 @@ function InvoiceEditor({
               <div className="flex items-center justify-between mb-2">
                 <Label>Lignes</Label>
                 <div className="flex items-center gap-1">
+                  <label className="inline-flex">
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="sr-only"
+                      disabled={extracting}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) void prefillFromPdf(f);
+                      }}
+                    />
+                    <span className="inline-flex items-center h-8 px-3 rounded-md text-sm hover:bg-accent/10 cursor-pointer">
+                      <Sparkles className="h-3.5 w-3.5 mr-1" /> {extracting ? "Lecture du PDF…" : "Préremplir depuis un PDF"}
+                    </span>
+                  </label>
                   <Button
                     size="sm"
                     variant="ghost"
