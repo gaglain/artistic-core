@@ -15,6 +15,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendInvoiceEmail, markInvoicePaid } from "@/lib/mail.functions";
+import { extractInvoicePdf } from "@/lib/invoice-extract.functions";
 
 const invoicesQuery = queryOptions({
   queryKey: ["invoices"],
