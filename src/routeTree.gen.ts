@@ -9,69 +9,48 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as ServicesRouteImport } from './routes/services'
-import { Route as PortfolioRouteImport } from './routes/portfolio'
-import { Route as LegalRouteImport } from './routes/legal'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AboutRouteImport } from './routes/about'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
-import { Route as PortalClientIdRouteImport } from './routes/portal.$clientId'
-import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated.tasks'
-import { Route as AuthenticatedSiteRouteImport } from './routes/_authenticated.site'
-import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
-import { Route as AuthenticatedResourcesRouteImport } from './routes/_authenticated.resources'
-import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated.projects'
-import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated.notifications'
-import { Route as AuthenticatedMeetingsRouteImport } from './routes/_authenticated.meetings'
-import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated.inbox'
-import { Route as AuthenticatedFinanceRouteImport } from './routes/_authenticated.finance'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
-import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated.crm'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as LegalRouteImport } from './routes/legal'
+import { Route as PortfolioRouteImport } from './routes/portfolio'
+import { Route as ServicesRouteImport } from './routes/services'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedContentRouteImport } from './routes/_authenticated.content'
-import { Route as ApiPublicNotifyNewLeadRouteImport } from './routes/api/public/notify-new-lead'
-import { Route as ApiPublicFirebaseConfigDotjsonRouteImport } from './routes/api/public/firebase-config[.]json'
-import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated.projects_.$id'
+import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated.crm'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
+import { Route as AuthenticatedFinanceRouteImport } from './routes/_authenticated.finance'
+import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated.inbox'
+import { Route as AuthenticatedMeetingsRouteImport } from './routes/_authenticated.meetings'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated.notifications'
+import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated.projects'
+import { Route as AuthenticatedResourcesRouteImport } from './routes/_authenticated.resources'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
+import { Route as AuthenticatedSiteRouteImport } from './routes/_authenticated.site'
+import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated.tasks'
+import { Route as PortalClientIdRouteImport } from './routes/portal.$clientId'
+import { Route as PortfolioSlugRouteImport } from './routes/portfolio.$slug'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated.clients.$id'
-import { Route as ApiPublicSiteImageSplatRouteImport } from './routes/api/public/site-image.$'
-import { Route as ApiPublicHooksTaskRemindersRouteImport } from './routes/api/public/hooks/task-reminders'
-import { Route as ApiPublicHooksInvoiceRemindersRouteImport } from './routes/api/public/hooks/invoice-reminders'
-import { Route as ApiPublicHooksInboxPollRouteImport } from './routes/api/public/hooks/inbox-poll'
-import { Route as ApiPublicHooksInboxIngestRouteImport } from './routes/api/public/hooks/inbox-ingest'
-import { Route as ApiPublicHooksGcalSyncRouteImport } from './routes/api/public/hooks/gcal-sync'
+import { Route as AuthenticatedProjectsIdRouteImport } from './routes/_authenticated.projects_.$id'
+import { Route as ApiPublicFirebaseConfigDotjsonRouteImport } from './routes/api/public/firebase-config[.]json'
+import { Route as ApiPublicNotifyNewLeadRouteImport } from './routes/api/public/notify-new-lead'
 import { Route as ApiPublicHooksBadgeSyncRouteImport } from './routes/api/public/hooks/badge-sync'
+import { Route as ApiPublicHooksGcalSyncRouteImport } from './routes/api/public/hooks/gcal-sync'
+import { Route as ApiPublicHooksInboxIngestRouteImport } from './routes/api/public/hooks/inbox-ingest'
+import { Route as ApiPublicHooksInboxPollRouteImport } from './routes/api/public/hooks/inbox-poll'
+import { Route as ApiPublicHooksInvoiceRemindersRouteImport } from './routes/api/public/hooks/invoice-reminders'
+import { Route as ApiPublicHooksTaskRemindersRouteImport } from './routes/api/public/hooks/task-reminders'
+import { Route as ApiPublicSiteImageSplatRouteImport } from './routes/api/public/site-image.$'
 
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ServicesRoute = ServicesRouteImport.update({
-  id: '/services',
-  path: '/services',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PortfolioRoute = PortfolioRouteImport.update({
-  id: '/portfolio',
-  path: '/portfolio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LegalRoute = LegalRouteImport.update({
-  id: '/legal',
-  path: '/legal',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -79,48 +58,64 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PortfolioSlugRoute = PortfolioSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => PortfolioRoute,
-} as any)
-const PortalClientIdRoute = PortalClientIdRouteImport.update({
-  id: '/portal/$clientId',
-  path: '/portal/$clientId',
+const LegalRoute = LegalRouteImport.update({
+  id: '/legal',
+  path: '/legal',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
+const PortfolioRoute = PortfolioRouteImport.update({
+  id: '/portfolio',
+  path: '/portfolio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServicesRoute = ServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedContentRoute = AuthenticatedContentRouteImport.update({
+  id: '/content',
+  path: '/content',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedSiteRoute = AuthenticatedSiteRouteImport.update({
-  id: '/site',
-  path: '/site',
+const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedResourcesRoute = AuthenticatedResourcesRouteImport.update({
-  id: '/resources',
-  path: '/resources',
+const AuthenticatedFinanceRoute = AuthenticatedFinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
+const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedMeetingsRoute = AuthenticatedMeetingsRouteImport.update({
+  id: '/meetings',
+  path: '/meetings',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedNotificationsRoute =
@@ -129,40 +124,50 @@ const AuthenticatedNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedMeetingsRoute = AuthenticatedMeetingsRouteImport.update({
-  id: '/meetings',
-  path: '/meetings',
+const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
+const AuthenticatedResourcesRoute = AuthenticatedResourcesRouteImport.update({
+  id: '/resources',
+  path: '/resources',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedFinanceRoute = AuthenticatedFinanceRouteImport.update({
-  id: '/finance',
-  path: '/finance',
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AuthenticatedSiteRoute = AuthenticatedSiteRouteImport.update({
+  id: '/site',
+  path: '/site',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
-  id: '/crm',
-  path: '/crm',
+const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedContentRoute = AuthenticatedContentRouteImport.update({
-  id: '/content',
-  path: '/content',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const ApiPublicNotifyNewLeadRoute = ApiPublicNotifyNewLeadRouteImport.update({
-  id: '/api/public/notify-new-lead',
-  path: '/api/public/notify-new-lead',
+const PortalClientIdRoute = PortalClientIdRouteImport.update({
+  id: '/portal/$clientId',
+  path: '/portal/$clientId',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PortfolioSlugRoute = PortfolioSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => PortfolioRoute,
+} as any)
+const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
+  id: '/clients/$id',
+  path: '/clients/$id',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
+  id: '/projects_/$id',
+  path: '/projects/$id',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const ApiPublicFirebaseConfigDotjsonRoute =
   ApiPublicFirebaseConfigDotjsonRouteImport.update({
@@ -170,36 +175,19 @@ const ApiPublicFirebaseConfigDotjsonRoute =
     path: '/api/public/firebase-config.json',
     getParentRoute: () => rootRouteImport,
   } as any)
-const AuthenticatedProjectsIdRoute = AuthenticatedProjectsIdRouteImport.update({
-  id: '/projects_/$id',
-  path: '/projects/$id',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
-  id: '/clients/$id',
-  path: '/clients/$id',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const ApiPublicSiteImageSplatRoute = ApiPublicSiteImageSplatRouteImport.update({
-  id: '/api/public/site-image/$',
-  path: '/api/public/site-image/$',
+const ApiPublicNotifyNewLeadRoute = ApiPublicNotifyNewLeadRouteImport.update({
+  id: '/api/public/notify-new-lead',
+  path: '/api/public/notify-new-lead',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicHooksTaskRemindersRoute =
-  ApiPublicHooksTaskRemindersRouteImport.update({
-    id: '/api/public/hooks/task-reminders',
-    path: '/api/public/hooks/task-reminders',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksInvoiceRemindersRoute =
-  ApiPublicHooksInvoiceRemindersRouteImport.update({
-    id: '/api/public/hooks/invoice-reminders',
-    path: '/api/public/hooks/invoice-reminders',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksInboxPollRoute = ApiPublicHooksInboxPollRouteImport.update({
-  id: '/api/public/hooks/inbox-poll',
-  path: '/api/public/hooks/inbox-poll',
+const ApiPublicHooksBadgeSyncRoute = ApiPublicHooksBadgeSyncRouteImport.update({
+  id: '/api/public/hooks/badge-sync',
+  path: '/api/public/hooks/badge-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHooksGcalSyncRoute = ApiPublicHooksGcalSyncRouteImport.update({
+  id: '/api/public/hooks/gcal-sync',
+  path: '/api/public/hooks/gcal-sync',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicHooksInboxIngestRoute =
@@ -208,14 +196,26 @@ const ApiPublicHooksInboxIngestRoute =
     path: '/api/public/hooks/inbox-ingest',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicHooksGcalSyncRoute = ApiPublicHooksGcalSyncRouteImport.update({
-  id: '/api/public/hooks/gcal-sync',
-  path: '/api/public/hooks/gcal-sync',
+const ApiPublicHooksInboxPollRoute = ApiPublicHooksInboxPollRouteImport.update({
+  id: '/api/public/hooks/inbox-poll',
+  path: '/api/public/hooks/inbox-poll',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicHooksBadgeSyncRoute = ApiPublicHooksBadgeSyncRouteImport.update({
-  id: '/api/public/hooks/badge-sync',
-  path: '/api/public/hooks/badge-sync',
+const ApiPublicHooksInvoiceRemindersRoute =
+  ApiPublicHooksInvoiceRemindersRouteImport.update({
+    id: '/api/public/hooks/invoice-reminders',
+    path: '/api/public/hooks/invoice-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksTaskRemindersRoute =
+  ApiPublicHooksTaskRemindersRouteImport.update({
+    id: '/api/public/hooks/task-reminders',
+    path: '/api/public/hooks/task-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicSiteImageSplatRoute = ApiPublicSiteImageSplatRouteImport.update({
+  id: '/api/public/site-image/$',
+  path: '/api/public/site-image/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -459,53 +459,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/services': {
-      id: '/services'
-      path: '/services'
-      fullPath: '/services'
-      preLoaderRoute: typeof ServicesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/portfolio': {
-      id: '/portfolio'
-      path: '/portfolio'
-      fullPath: '/portfolio'
-      preLoaderRoute: typeof PortfolioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/legal': {
-      id: '/legal'
-      path: '/legal'
-      fullPath: '/legal'
-      preLoaderRoute: typeof LegalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/about': {
-      id: '/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof AboutRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -515,95 +473,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/portfolio/$slug': {
-      id: '/portfolio/$slug'
-      path: '/$slug'
-      fullPath: '/portfolio/$slug'
-      preLoaderRoute: typeof PortfolioSlugRouteImport
-      parentRoute: typeof PortfolioRoute
-    }
-    '/portal/$clientId': {
-      id: '/portal/$clientId'
-      path: '/portal/$clientId'
-      fullPath: '/portal/$clientId'
-      preLoaderRoute: typeof PortalClientIdRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/tasks': {
-      id: '/_authenticated/tasks'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof AuthenticatedTasksRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/site': {
-      id: '/_authenticated/site'
-      path: '/site'
-      fullPath: '/site'
-      preLoaderRoute: typeof AuthenticatedSiteRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/legal': {
+      id: '/legal'
+      path: '/legal'
+      fullPath: '/legal'
+      preLoaderRoute: typeof LegalRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/settings': {
-      id: '/_authenticated/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/portfolio': {
+      id: '/portfolio'
+      path: '/portfolio'
+      fullPath: '/portfolio'
+      preLoaderRoute: typeof PortfolioRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/resources': {
-      id: '/_authenticated/resources'
-      path: '/resources'
-      fullPath: '/resources'
-      preLoaderRoute: typeof AuthenticatedResourcesRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/services': {
+      id: '/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/projects': {
-      id: '/_authenticated/projects'
-      path: '/projects'
-      fullPath: '/projects'
-      preLoaderRoute: typeof AuthenticatedProjectsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/notifications': {
-      id: '/_authenticated/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/meetings': {
-      id: '/_authenticated/meetings'
-      path: '/meetings'
-      fullPath: '/meetings'
-      preLoaderRoute: typeof AuthenticatedMeetingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/inbox': {
-      id: '/_authenticated/inbox'
-      path: '/inbox'
-      fullPath: '/inbox'
-      preLoaderRoute: typeof AuthenticatedInboxRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/finance': {
-      id: '/_authenticated/finance'
-      path: '/finance'
-      fullPath: '/finance'
-      preLoaderRoute: typeof AuthenticatedFinanceRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+    '/_authenticated/content': {
+      id: '/_authenticated/content'
+      path: '/content'
+      fullPath: '/content'
+      preLoaderRoute: typeof AuthenticatedContentRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/crm': {
@@ -613,33 +536,89 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCrmRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/content': {
-      id: '/_authenticated/content'
-      path: '/content'
-      fullPath: '/content'
-      preLoaderRoute: typeof AuthenticatedContentRouteImport
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/api/public/notify-new-lead': {
-      id: '/api/public/notify-new-lead'
-      path: '/api/public/notify-new-lead'
-      fullPath: '/api/public/notify-new-lead'
-      preLoaderRoute: typeof ApiPublicNotifyNewLeadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/firebase-config.json': {
-      id: '/api/public/firebase-config.json'
-      path: '/api/public/firebase-config.json'
-      fullPath: '/api/public/firebase-config.json'
-      preLoaderRoute: typeof ApiPublicFirebaseConfigDotjsonRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/projects_/$id': {
-      id: '/_authenticated/projects_/$id'
-      path: '/projects/$id'
-      fullPath: '/projects/$id'
-      preLoaderRoute: typeof AuthenticatedProjectsIdRouteImport
+    '/_authenticated/finance': {
+      id: '/_authenticated/finance'
+      path: '/finance'
+      fullPath: '/finance'
+      preLoaderRoute: typeof AuthenticatedFinanceRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/inbox': {
+      id: '/_authenticated/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AuthenticatedInboxRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/meetings': {
+      id: '/_authenticated/meetings'
+      path: '/meetings'
+      fullPath: '/meetings'
+      preLoaderRoute: typeof AuthenticatedMeetingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/projects': {
+      id: '/_authenticated/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof AuthenticatedProjectsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/resources': {
+      id: '/_authenticated/resources'
+      path: '/resources'
+      fullPath: '/resources'
+      preLoaderRoute: typeof AuthenticatedResourcesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/site': {
+      id: '/_authenticated/site'
+      path: '/site'
+      fullPath: '/site'
+      preLoaderRoute: typeof AuthenticatedSiteRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/tasks': {
+      id: '/_authenticated/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof AuthenticatedTasksRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/portal/$clientId': {
+      id: '/portal/$clientId'
+      path: '/portal/$clientId'
+      fullPath: '/portal/$clientId'
+      preLoaderRoute: typeof PortalClientIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portfolio/$slug': {
+      id: '/portfolio/$slug'
+      path: '/$slug'
+      fullPath: '/portfolio/$slug'
+      preLoaderRoute: typeof PortfolioSlugRouteImport
+      parentRoute: typeof PortfolioRoute
     }
     '/_authenticated/clients/$id': {
       id: '/_authenticated/clients/$id'
@@ -648,39 +627,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClientsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/api/public/site-image/$': {
-      id: '/api/public/site-image/$'
-      path: '/api/public/site-image/$'
-      fullPath: '/api/public/site-image/$'
-      preLoaderRoute: typeof ApiPublicSiteImageSplatRouteImport
+    '/_authenticated/projects_/$id': {
+      id: '/_authenticated/projects_/$id'
+      path: '/projects/$id'
+      fullPath: '/projects/$id'
+      preLoaderRoute: typeof AuthenticatedProjectsIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/public/firebase-config.json': {
+      id: '/api/public/firebase-config.json'
+      path: '/api/public/firebase-config.json'
+      fullPath: '/api/public/firebase-config.json'
+      preLoaderRoute: typeof ApiPublicFirebaseConfigDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/task-reminders': {
-      id: '/api/public/hooks/task-reminders'
-      path: '/api/public/hooks/task-reminders'
-      fullPath: '/api/public/hooks/task-reminders'
-      preLoaderRoute: typeof ApiPublicHooksTaskRemindersRouteImport
+    '/api/public/notify-new-lead': {
+      id: '/api/public/notify-new-lead'
+      path: '/api/public/notify-new-lead'
+      fullPath: '/api/public/notify-new-lead'
+      preLoaderRoute: typeof ApiPublicNotifyNewLeadRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/invoice-reminders': {
-      id: '/api/public/hooks/invoice-reminders'
-      path: '/api/public/hooks/invoice-reminders'
-      fullPath: '/api/public/hooks/invoice-reminders'
-      preLoaderRoute: typeof ApiPublicHooksInvoiceRemindersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/inbox-poll': {
-      id: '/api/public/hooks/inbox-poll'
-      path: '/api/public/hooks/inbox-poll'
-      fullPath: '/api/public/hooks/inbox-poll'
-      preLoaderRoute: typeof ApiPublicHooksInboxPollRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/inbox-ingest': {
-      id: '/api/public/hooks/inbox-ingest'
-      path: '/api/public/hooks/inbox-ingest'
-      fullPath: '/api/public/hooks/inbox-ingest'
-      preLoaderRoute: typeof ApiPublicHooksInboxIngestRouteImport
+    '/api/public/hooks/badge-sync': {
+      id: '/api/public/hooks/badge-sync'
+      path: '/api/public/hooks/badge-sync'
+      fullPath: '/api/public/hooks/badge-sync'
+      preLoaderRoute: typeof ApiPublicHooksBadgeSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/gcal-sync': {
@@ -690,11 +662,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGcalSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/badge-sync': {
-      id: '/api/public/hooks/badge-sync'
-      path: '/api/public/hooks/badge-sync'
-      fullPath: '/api/public/hooks/badge-sync'
-      preLoaderRoute: typeof ApiPublicHooksBadgeSyncRouteImport
+    '/api/public/hooks/inbox-ingest': {
+      id: '/api/public/hooks/inbox-ingest'
+      path: '/api/public/hooks/inbox-ingest'
+      fullPath: '/api/public/hooks/inbox-ingest'
+      preLoaderRoute: typeof ApiPublicHooksInboxIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/inbox-poll': {
+      id: '/api/public/hooks/inbox-poll'
+      path: '/api/public/hooks/inbox-poll'
+      fullPath: '/api/public/hooks/inbox-poll'
+      preLoaderRoute: typeof ApiPublicHooksInboxPollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/invoice-reminders': {
+      id: '/api/public/hooks/invoice-reminders'
+      path: '/api/public/hooks/invoice-reminders'
+      fullPath: '/api/public/hooks/invoice-reminders'
+      preLoaderRoute: typeof ApiPublicHooksInvoiceRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/task-reminders': {
+      id: '/api/public/hooks/task-reminders'
+      path: '/api/public/hooks/task-reminders'
+      fullPath: '/api/public/hooks/task-reminders'
+      preLoaderRoute: typeof ApiPublicHooksTaskRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/site-image/$': {
+      id: '/api/public/site-image/$'
+      path: '/api/public/site-image/$'
+      fullPath: '/api/public/site-image/$'
+      preLoaderRoute: typeof ApiPublicSiteImageSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
