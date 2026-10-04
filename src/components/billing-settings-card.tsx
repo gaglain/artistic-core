@@ -130,6 +130,17 @@ export function BillingSettingsCard() {
             <Field label="Mention pénalités de retard (obligatoire art. L441-10)">
               <RichTextEditor value={row.late_payment_notice ?? ""} onChange={(v) => upd("late_payment_notice", v)} minHeight={140} />
             </Field>
+            <div className="border border-border/60 rounded-lg p-4 space-y-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={row.reminders_enabled ?? true} onChange={(e) => upd("reminders_enabled", e.target.checked)} />
+                Relances de paiement automatiques par email
+              </label>
+              <div className="grid md:grid-cols-3 gap-3">
+                <Field label="1re relance : jours après l'échéance"><Input type="number" min={0} value={row.reminder_first_delay_days ?? 0} onChange={(e) => upd("reminder_first_delay_days", Math.max(0, Number(e.target.value)))} /></Field>
+                <Field label="Puis tous les (jours)"><Input type="number" min={1} value={row.reminder_interval_days ?? 7} onChange={(e) => upd("reminder_interval_days", Math.max(1, Number(e.target.value)))} /></Field>
+                <Field label="Nombre max de relances"><Input type="number" min={0} value={row.reminder_max_count ?? 3} onChange={(e) => upd("reminder_max_count", Math.max(0, Number(e.target.value)))} /></Field>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="numbering" className="space-y-4 mt-4">

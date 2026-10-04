@@ -13,10 +13,20 @@ export const Route = createFileRoute("/api/public/hooks/invoice-reminders")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const today = new Date().toISOString().slice(0, 10);
 
+        const { data: cfg } = await supabaseAdmin
+          .from("billing_settings")
+          .select("reminders_enabled, reminder_first_delay_days, reminder_interval_days, reminder_max_count")
+          .limit(1)
+          .maybeSingle();
+        if (cfg && cfg.reminders_enabled === false) return Response.json({ sent: 0, disabled: true });
+        const firstDelay = cfg?.reminder_first_delay_days ?? 0;
+        const interval = Math.max(1, cfg?.reminder_interval_days ?? 7);
+        const maxCount = cfg?.reminder_max_count ?? 3;
+
         const { data: overdue } = await supabaseAdmin
           .from("invoices")
-          .select("id, number, total, due_date, status, client:clients(name, primary_contact_email)")
-          .in("status", ["sent", "viewed", "overdue"])
+          .select("id, number, total, due_date, status, reminder_count, last_reminder_at, client:clients(name, primary_contact_email)")
+          .in("status", ["sent", "viewed", "overdue", "pending"])
           .lt("due_date", today)
           .not("due_date", "is", null);
 
@@ -34,6 +44,12 @@ export const Route = createFileRoute("/api/public/hooks/invoice-reminders")({
             0,
             Math.floor((Date.now() - new Date(inv.due_date).getTime()) / 86400000),
           );
+          const count = inv.reminder_count ?? 0;
+          if (count >= maxCount || daysLate < firstDelay) continue;
+          if (inv.last_reminder_at) {
+            const since = (Date.now() - new Date(inv.last_reminder_at).getTime()) / 86400000;
+            if (since < interval - 0.1) continue;
+          }
           try {
             await sendMail({
               to,
