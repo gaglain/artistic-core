@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { InvoicePdfAttachment } from "@/components/invoice-pdf-attachment";
 import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1405,6 +1406,17 @@ function InvoiceEditor({
                 </div>
               </div>
             </div>
+
+            {isNew ? (
+              <p className="text-xs text-muted-foreground">Enregistrez d'abord pour pouvoir importer un PDF.</p>
+            ) : (
+              <InvoicePdfAttachment invoiceId={invoice.id} initialPath={invoice.pdf_path} initialName={invoice.pdf_filename} />
+            )}
+            {!isNew && (invoice.reminder_count ?? 0) > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {invoice.reminder_count} relance(s) envoyée(s){invoice.last_reminder_at ? `, dernière le ${new Date(invoice.last_reminder_at).toLocaleDateString("fr-FR")}` : ""}.
+              </p>
+            )}
 
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={onClose}>Annuler</Button>

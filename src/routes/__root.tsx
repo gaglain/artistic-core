@@ -44,7 +44,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: any; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -91,8 +91,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     return { brand, seo };
   },
   head: ({ loaderData }) => {
-    const brand = (loaderData?.brand ?? {}) as import("@/lib/seo-content").BrandData;
-    const seo = (loaderData?.seo ?? {}) as import("@/lib/seo-content").SeoData;
+    const brand = ((loaderData as any)?.brand ?? {}) as import("@/lib/seo-content").BrandData;
+    const seo = ((loaderData as any)?.seo ?? {}) as import("@/lib/seo-content").SeoData;
     const siteName = brand.name || "Studio OS";
     const defaultTitle = seo.title || `${siteName} — Direction créative, CRM & production`;
     const defaultDescription =
