@@ -1,5 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+type Parsed = {
+  from_email: string | null;
+  from_name: string | null;
+  to_email: string | null;
+  subject: string | null;
+  body_text: string | null;
+  body_html: string | null;
+  received_at: string;
+};
+
+function isWorkersRuntime(): boolean {
+  return typeof navigator !== "undefined" && String((navigator as any).userAgent ?? "").includes("Cloudflare-Workers");
+}
+
 export const Route = createFileRoute("/api/public/hooks/inbox-poll")({
   server: {
     handlers: {
@@ -15,94 +29,105 @@ export const Route = createFileRoute("/api/public/hooks/inbox-poll")({
         const user = process.env.INFOMANIAK_SMTP_USER;
         const pass = process.env.INFOMANIAK_SMTP_PASSWORD;
         if (!host || !user || !pass) {
-          return new Response("IMAP non configuré", { status: 500 });
+          return Response.json({ errors: ["IMAP non configuré"] }, { status: 500 });
         }
 
-        const { ImapFlow } = await import("imapflow");
-        const { simpleParser } = await import("mailparser");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-        const client = new ImapFlow({
-          host,
-          port,
-          secure: port === 993,
-          auth: { user, pass },
-          logger: false,
-        });
-
-        let fetched = 0;
-        let inserted = 0;
-        let skipped = 0;
+        let fetched = 0, inserted = 0, skipped = 0;
         const errors: string[] = [];
+
+        // Returns true when the message can be marked as seen.
+        async function store(uid: number, p: Parsed): Promise<boolean> {
+          if (!p.from_email) { skipped++; return false; }
+          const { data: existing, error: lookupError } = await supabaseAdmin
+            .from("inbound_emails").select("id")
+            .eq("subject", p.subject ?? "").eq("from_email", p.from_email)
+            .gte("received_at", new Date(Date.now() - 30 * 86400000).toISOString())
+            .limit(1);
+          if (lookupError) { errors.push(`Recherche doublon uid ${uid}: ${lookupError.message}`); return false; }
+          if (existing && existing.length > 0) { skipped++; return true; }
+          const { error } = await supabaseAdmin.from("inbound_emails").insert({ ...p, from_email: p.from_email });
+          if (error) { errors.push(`Insertion uid ${uid}: ${error.message}`); return false; }
+          inserted++;
+          return true;
+        }
+
         try {
-          await client.connect();
-          const lock = await client.getMailboxLock("INBOX");
-          try {
-            // Fetch UNSEEN messages and mark seen only after a successful insert or dedupe.
-            const processedUids: number[] = [];
-            for await (const msg of client.fetch({ seen: false }, { uid: true, source: true, envelope: true })) {
-              fetched++;
-              try {
-                const parsed = await simpleParser(msg.source as Buffer);
-                const fromAddr = parsed.from?.value?.[0];
-                if (!fromAddr?.address) {
-                  skipped++;
-                  continue;
+          if (isWorkersRuntime()) {
+            const { fetchUnseenWorker } = await import("@/lib/imap-worker.server");
+            const PostalMime = (await import("postal-mime")).default;
+            const session = await fetchUnseenWorker({ host, port, user, pass });
+            const seen: number[] = [];
+            try {
+              for (const m of session.mails) {
+                fetched++;
+                try {
+                  const e = await PostalMime.parse(m.source);
+                  const ok = await store(m.uid, {
+                    from_email: e.from?.address ?? null,
+                    from_name: e.from?.name || null,
+                    to_email: e.to?.[0]?.address ?? null,
+                    subject: e.subject ?? null,
+                    body_text: e.text ?? null,
+                    body_html: e.html || null,
+                    received_at: e.date ? new Date(e.date).toISOString() : new Date().toISOString(),
+                  });
+                  if (ok) seen.push(m.uid);
+                } catch (err) {
+                  errors.push(`Lecture uid ${m.uid}: ${err instanceof Error ? err.message : "erreur"}`);
                 }
-
-                const { data: existing, error: lookupError } = await supabaseAdmin
-                  .from("inbound_emails")
-                  .select("id")
-                  .eq("subject", parsed.subject ?? "")
-                  .eq("from_email", fromAddr.address)
-                  .gte("received_at", new Date(Date.now() - 30 * 86400000).toISOString())
-                  .limit(1);
-                if (lookupError) {
-                  errors.push(`Recherche doublon uid ${msg.uid}: ${lookupError.message}`);
-                  continue;
-                }
-                if (existing && existing.length > 0) {
-                  skipped++;
-                  processedUids.push(msg.uid);
-                  continue;
-                }
-
-                const { error: insertError } = await supabaseAdmin.from("inbound_emails").insert({
-                  from_email: fromAddr.address,
-                  from_name: fromAddr.name || null,
-                  to_email: Array.isArray(parsed.to)
-                    ? parsed.to[0]?.value?.[0]?.address ?? null
-                    : parsed.to?.value?.[0]?.address ?? null,
-                  subject: parsed.subject ?? null,
-                  body_text: parsed.text ?? null,
-                  body_html: parsed.html || null,
-                  received_at: (parsed.date ?? new Date()).toISOString(),
-                });
-                if (insertError) {
-                  errors.push(`Insertion uid ${msg.uid}: ${insertError.message}`);
-                  continue;
-                }
-                inserted++;
-                processedUids.push(msg.uid);
-              } catch (e) {
-                console.error("Parse failed for uid", msg.uid, e);
-                errors.push(`Lecture uid ${msg.uid}: ${e instanceof Error ? e.message : "erreur inconnue"}`);
               }
+              await session.markSeen(seen);
+            } finally {
+              await session.close();
             }
-            if (processedUids.length > 0) {
-              await client.messageFlagsAdd(processedUids, ["\\Seen"], { uid: true });
+          } else {
+            const { ImapFlow } = await import("imapflow");
+            const { simpleParser } = await import("mailparser");
+            const client = new ImapFlow({ host, port, secure: port === 993, auth: { user, pass }, logger: false });
+            try {
+              await client.connect();
+              const lock = await client.getMailboxLock("INBOX");
+              try {
+                const seen: number[] = [];
+                for await (const msg of client.fetch({ seen: false }, { uid: true, source: true })) {
+                  fetched++;
+                  try {
+                    const parsed = await simpleParser(msg.source as Buffer);
+                    const from = parsed.from?.value?.[0];
+                    const ok = await store(msg.uid, {
+                      from_email: from?.address ?? null,
+                      from_name: from?.name || null,
+                      to_email: Array.isArray(parsed.to) ? parsed.to[0]?.value?.[0]?.address ?? null : parsed.to?.value?.[0]?.address ?? null,
+                      subject: parsed.subject ?? null,
+                      body_text: parsed.text ?? null,
+                      body_html: parsed.html || null,
+                      received_at: (parsed.date ?? new Date()).toISOString(),
+                    });
+                    if (ok) seen.push(msg.uid);
+                  } catch (err) {
+                    errors.push(`Lecture uid ${msg.uid}: ${err instanceof Error ? err.message : "erreur"}`);
+                  }
+                }
+                if (seen.length) await client.messageFlagsAdd(seen, ["\\Seen"], { uid: true });
+              } finally {
+                lock.release();
+              }
+            } finally {
+              await client.logout().catch(() => {});
             }
-          } finally {
-            lock.release();
           }
-        } finally {
-          await client.logout().catch(() => {});
+        } catch (err) {
+          console.error("inbox-poll failed", err);
+          return Response.json(
+            { fetched, inserted, skipped, errors: [`Connexion à la boîte impossible : ${err instanceof Error ? err.message : "erreur"}`] },
+            { status: 500 },
+          );
         }
 
         if (errors.length > 0) {
           return Response.json({ fetched, inserted, skipped, errors }, { status: inserted > 0 ? 207 : 500 });
         }
-
         return Response.json({ fetched, inserted, skipped });
       },
     },
