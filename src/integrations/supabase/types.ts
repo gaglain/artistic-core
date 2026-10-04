@@ -75,6 +75,10 @@ export type Database = {
           quote_prefix: string
           quote_terms: string | null
           rcs: string | null
+          reminder_first_delay_days: number
+          reminder_interval_days: number
+          reminder_max_count: number
+          reminders_enabled: boolean
           share_capital: string | null
           siret: string | null
           updated_at: string
@@ -112,6 +116,10 @@ export type Database = {
           quote_prefix?: string
           quote_terms?: string | null
           rcs?: string | null
+          reminder_first_delay_days?: number
+          reminder_interval_days?: number
+          reminder_max_count?: number
+          reminders_enabled?: boolean
           share_capital?: string | null
           siret?: string | null
           updated_at?: string
@@ -149,6 +157,10 @@ export type Database = {
           quote_prefix?: string
           quote_terms?: string | null
           rcs?: string | null
+          reminder_first_delay_days?: number
+          reminder_interval_days?: number
+          reminder_max_count?: number
+          reminders_enabled?: boolean
           share_capital?: string | null
           siret?: string | null
           updated_at?: string
@@ -795,10 +807,14 @@ export type Database = {
           id: string
           issue_date: string
           kind: string
+          last_reminder_at: string | null
           notes: string | null
           number: string | null
           paid_at: string | null
+          pdf_filename: string | null
+          pdf_path: string | null
           project_id: string | null
+          reminder_count: number
           status: string
           subtotal: number
           tax_amount: number
@@ -821,10 +837,14 @@ export type Database = {
           id?: string
           issue_date?: string
           kind?: string
+          last_reminder_at?: string | null
           notes?: string | null
           number?: string | null
           paid_at?: string | null
+          pdf_filename?: string | null
+          pdf_path?: string | null
           project_id?: string | null
+          reminder_count?: number
           status?: string
           subtotal?: number
           tax_amount?: number
@@ -847,10 +867,14 @@ export type Database = {
           id?: string
           issue_date?: string
           kind?: string
+          last_reminder_at?: string | null
           notes?: string | null
           number?: string | null
           paid_at?: string | null
+          pdf_filename?: string | null
+          pdf_path?: string | null
           project_id?: string | null
+          reminder_count?: number
           status?: string
           subtotal?: number
           tax_amount?: number
