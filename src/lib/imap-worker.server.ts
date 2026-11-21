@@ -1,4 +1,5 @@
 // Minimal IMAP client over cloudflare:sockets (production Worker runtime).
+import { recentMailSince } from "./inbox-identity";
 export interface RawMail { uid: number; source: Uint8Array }
 
 export async function fetchUnseenWorker(opts: {
@@ -62,10 +63,12 @@ export async function fetchUnseenWorker(opts: {
     await readLine(); // greeting
     await cmd(`LOGIN ${q(opts.user)} ${q(opts.pass)}`);
     await cmd("SELECT INBOX");
-    const search = await cmd("UID SEARCH UNSEEN");
+    const since = recentMailSince();
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const search = await cmd(`UID SEARCH SINCE ${since.getUTCDate()}-${months[since.getUTCMonth()]}-${since.getUTCFullYear()}`);
     const uids = search
       .flatMap((i) => (i.line.startsWith("* SEARCH") ? i.line.slice(8).trim().split(/\s+/) : []))
-      .filter(Boolean).map(Number).slice(0, opts.max ?? 25);
+      .filter(Boolean).map(Number).slice(-(opts.max ?? 100)).reverse();
     const mails: RawMail[] = [];
     for (const uid of uids) {
       const res = await cmd(`UID FETCH ${uid} BODY.PEEK[]`);

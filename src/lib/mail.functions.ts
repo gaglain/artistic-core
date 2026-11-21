@@ -148,6 +148,31 @@ export const markInvoicePaid = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// Send a new message from the configured Infomaniak mailbox.
+export const sendMailboxEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    to: z.string().trim().email(), subject: z.string().trim().min(1).max(500),
+    message: z.string().trim().min(1).max(100000), isHtml: z.boolean().optional(),
+    clientId: z.string().uuid().nullable(), projectId: z.string().uuid().nullable(),
+    attachments: z.array(z.object({ filename: z.string().min(1).max(200), contentBase64: z.string().min(1), contentType: z.string().optional() })).max(10).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
+    if (data.projectId) {
+      const { data: project, error } = await context.supabase.from("projects").select("id, client_id").eq("id", data.projectId).maybeSingle();
+      if (error || !project || (data.clientId && project.client_id !== data.clientId)) throw new Error("Projet invalide pour ce client.");
+    }
+    const { sendMail } = await import("@/lib/mailer.server");
+    await sendMail({ to: data.to, subject: data.subject, html: sanitizeHtml(data.message), attachments: data.attachments });
+    const { error } = await context.supabase.from("messages").insert({
+      body: `Email envoyé à ${data.to} — ${data.subject}\n${data.message.replace(/<[^>]+>/g, "")}`,
+      client_id: data.clientId, project_id: data.projectId, sender_id: context.userId, kind: "email",
+    });
+    if (error) return { ok: true, historySaved: false };
+    return { ok: true, historySaved: true };
+  });
+
 // ─── Réponse depuis l'inbox ─────────────────────────────────────────────────
 export const replyInboundEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -174,7 +199,7 @@ export const replyInboundEmail = createServerFn({ method: "POST" })
     await assertStaff(context);
     const { data: mail, error } = await context.supabase
       .from("inbound_emails")
-      .select("from_email, from_name, subject, body_text")
+      .select("from_email, from_name, subject, body_text, client_id, project_id")
       .eq("id", data.inboundId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -205,6 +230,10 @@ export const replyInboundEmail = createServerFn({ method: "POST" })
           <div style="color:#888;font-size:12px;white-space:pre-wrap">Le ${escapeHtml(mail.from_name || mail.from_email)} a écrit :\n${escapeHtml(quoted)}</div>
         </div>
       `,
+    });
+    await context.supabase.from("messages").insert({
+      body: `Réponse email à ${mail.from_email} — ${subject}\n${data.message.replace(/<[^>]+>/g, "")}`,
+      client_id: mail.client_id, project_id: mail.project_id, sender_id: context.userId, kind: "email",
     });
     return { ok: true };
   });

@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Inbox imports use message identity rather than subject-only deduplication, so repeated replies are retained.
+- Incoming-email CRM linkage runs in a database trigger shared by IMAP, manual entry and webhook ingestion, so prospect creation is atomic and consistent.

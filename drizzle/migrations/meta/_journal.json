@@ -8,6 +8,13 @@
       "when": 1791110128370,
       "tag": "0000_reminders_and_invoice_pdf",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795263760247,
+      "tag": "0001_inbox_identity_and_crm_linkage",
+      "breakpoints": true
     }
   ]
 }

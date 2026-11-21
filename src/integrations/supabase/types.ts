@@ -694,6 +694,7 @@ export type Database = {
           id: string
           is_archived: boolean
           is_read: boolean
+          message_id: string | null
           project_id: string | null
           received_at: string
           subject: string | null
@@ -710,6 +711,7 @@ export type Database = {
           id?: string
           is_archived?: boolean
           is_read?: boolean
+          message_id?: string | null
           project_id?: string | null
           received_at?: string
           subject?: string | null
@@ -726,6 +728,7 @@ export type Database = {
           id?: string
           is_archived?: boolean
           is_read?: boolean
+          message_id?: string | null
           project_id?: string | null
           received_at?: string
           subject?: string | null

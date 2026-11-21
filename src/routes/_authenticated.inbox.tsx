@@ -8,11 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Mail, Archive, MailOpen, RefreshCw, Paperclip, X } from "lucide-react";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Plus, Mail, Archive, MailOpen, RefreshCw, Paperclip, X, PenLine } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { replyInboundEmail } from "@/lib/mail.functions";
+import { sendMailboxEmail, replyInboundEmail } from "@/lib/mail.functions";
 import { RichTextEditor } from "@/components/rich-text-editor";
 
 type Attachment = { filename: string; contentBase64: string; contentType: string; size: number };
@@ -34,25 +34,45 @@ function readFileAsBase64(file: File): Promise<string> {
 const inboxQuery = queryOptions({
   queryKey: ["inbound-emails"],
   queryFn: async () => {
-    const { data } = await (supabase as any)
+    const { data, error } = await supabase
       .from("inbound_emails")
-      .select("*, client:clients(name)")
+      .select("*, client:clients(name), project:projects(title)")
       .order("received_at", { ascending: false });
+    if (error) throw new Error(error.message);
     return data ?? [];
+  },
+  refetchInterval: 60000,
+});
+
+const mailLinksQuery = queryOptions({
+  queryKey: ["mail-links"],
+  queryFn: async () => {
+    const [clients, projects] = await Promise.all([
+      supabase.from("clients").select("id, name, primary_contact_email").order("name"),
+      supabase.from("projects").select("id, title, client_id").order("title"),
+    ]);
+    if (clients.error || projects.error) throw new Error(clients.error?.message || projects.error?.message);
+    return { clients: clients.data ?? [], projects: projects.data ?? [] };
   },
 });
 
 export const Route = createFileRoute("/_authenticated/inbox")({
-  head: () => ({ meta: [{ title: "Boîte de réception — Studio OS" }] }),
+  head: () => ({ meta: [
+    { title: "Messagerie clients et projets — Studio OS" },
+    { name: "description", content: "Emails, réponses avec pièces jointes et suivi des échanges clients par projet." },
+    { property: "og:title", content: "Messagerie clients et projets — Studio OS" },
+    { property: "og:description", content: "Retrouvez vos échanges, rédigez vos réponses et suivez vos prospects." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(inboxQuery);
+    await Promise.all([context.queryClient.ensureQueryData(inboxQuery), context.queryClient.ensureQueryData(mailLinksQuery)]);
   },
   component: InboxPage,
 });
 
 function InboxPage() {
   return (
-    <div className="p-8 max-w-6xl">
+    <div className="p-4 sm:p-8 max-w-6xl">
       <div className="flex items-start justify-between mb-8">
         <div>
           <p className="text-xs uppercase tracking-widest text-accent mb-1">Communication</p>
@@ -67,15 +87,17 @@ function InboxPage() {
 function InboxList() {
   const { data } = useSuspenseQuery(inboxQuery);
   const qc = useQueryClient();
+  const { data: links } = useSuspenseQuery(mailLinksQuery);
+  const [projectFilter, setProjectFilter] = useState("");
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<any>(null);
   const [replyHtml, setReplyHtml] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sending, setSending] = useState(false);
   const [polling, setPolling] = useState(false);
-  const [filter, setFilter] = useState<"unread" | "all" | "archived">("unread");
+  const [filter, setFilter] = useState<"unread" | "all" | "archived">("all");
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; body_html: string; category: string | null }>>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const doCompose = useServerFn(sendMailboxEmail);
   const doReply = useServerFn(replyInboundEmail);
 
   useEffect(() => {
@@ -99,14 +121,22 @@ function InboxList() {
     setReplyHtml((prev) => (prev && prev.replace(/<[^>]+>/g, "").trim() ? prev + t.body_html : t.body_html));
   }
 
-  async function poll() {
+  useEffect(() => {
+    void poll(true);
+    const interval = window.setInterval(() => void poll(true), 120000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  async function poll(quiet = false) {
     setPolling(true);
     try {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) throw new Error("Reconnectez-vous pour relever vos emails.");
       const res = await fetch("/api/public/hooks/inbox-poll", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          authorization: `Bearer ${session.session.access_token}`,
         },
       });
       const json = (await res.json().catch(() => null)) as null | {
@@ -118,13 +148,17 @@ function InboxList() {
       if (!res.ok) {
         throw new Error(json?.errors?.[0] ?? "Impossible de relever la boîte.");
       }
-      toast.success(
+      if (!quiet) toast.success(
         (json?.inserted ?? 0) > 0
           ? `${json?.inserted} nouvel(s) email(s) affichable(s).`
           : `Aucun nouvel email affichable${json?.fetched ? ` (${json.fetched} mail(s) lu(s), ${json.skipped ?? 0} ignoré(s))` : ""}.`,
       );
       await qc.invalidateQueries({ queryKey: ["inbound-emails"] });
       await qc.invalidateQueries({ queryKey: ["inbox-recent"] });
+      await qc.invalidateQueries({ queryKey: ["mail-links"] });
+      await qc.invalidateQueries({ queryKey: ["clients"] });
+      await qc.invalidateQueries({ queryKey: ["opportunities"] });
+      if (json?.errors?.length) toast.error(json.errors[0]);
     } catch (e: any) {
       toast.error(e?.message ?? "Impossible de relever la boîte.");
     } finally {
@@ -137,7 +171,14 @@ function InboxList() {
     if (!selected || !plain) return;
     setSending(true);
     try {
-      await doReply({
+      const payload = {
+        message: replyHtml, isHtml: true,
+        attachments: attachments.map(({ filename, contentBase64, contentType }) => ({ filename, contentBase64, contentType })),
+      };
+      if (selected.composing) {
+        await doCompose({ data: { ...payload, to: selected.from_email, subject: selected.subject,
+          clientId: selected.client_id || null, projectId: selected.project_id || null } });
+      } else await doReply({
         data: {
           inboundId: selected.id,
           message: replyHtml,
@@ -149,7 +190,7 @@ function InboxList() {
           })),
         },
       });
-      toast.success("Réponse envoyée.");
+      toast.success(selected.composing ? "Email envoyé." : "Réponse envoyée.");
       setReplyHtml("");
       setAttachments([]);
       setSelected(null);
@@ -196,10 +237,31 @@ function InboxList() {
     if (error) return toast.error(error.message);
     toast.success("Email enregistré.");
     setOpen(false);
-    qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["inbound-emails"] }),
+      qc.invalidateQueries({ queryKey: ["mail-links"] }),
+      qc.invalidateQueries({ queryKey: ["clients"] }),
+      qc.invalidateQueries({ queryKey: ["opportunities"] }),
+    ]);
+  }
+
+  function newMessage() {
+    setReplyHtml(""); setAttachments([]);
+    setSelected({ composing: true, from_email: "", subject: "", client_id: null, project_id: null });
+  }
+
+  async function linkMail(clientId: string | null, projectId: string | null) {
+    if (!selected) return;
+    if (!selected.composing) {
+      const { error } = await supabase.from("inbound_emails").update({ client_id: clientId, project_id: projectId }).eq("id", selected.id);
+      if (error) return toast.error(error.message);
+      await qc.invalidateQueries({ queryKey: ["inbound-emails"] });
+    }
+    setSelected((current: any) => ({ ...current, client_id: clientId, project_id: projectId }));
   }
 
   async function openMail(m: any) {
+    setReplyHtml(""); setAttachments([]);
     setSelected(m);
     if (!m.is_read) {
       await (supabase as any).from("inbound_emails").update({ is_read: true }).eq("id", m.id);
@@ -223,7 +285,7 @@ function InboxList() {
   }
 
   const visible = data.filter((m: any) =>
-    filter === "archived" ? m.is_archived : !m.is_archived && (filter === "all" || !m.is_read),
+    (!projectFilter || m.project_id === projectFilter) && (filter === "archived" ? m.is_archived : !m.is_archived && (filter === "all" || !m.is_read)),
   );
   const counts = {
     unread: data.filter((m: any) => !m.is_archived && !m.is_read).length,
@@ -236,7 +298,8 @@ function InboxList() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-md border border-border/60 bg-secondary/30 p-0.5 text-xs">
           {(["unread", "all", "archived"] as const).map((k) => (
-            <button
+            <Button
+              variant="ghost" size="sm"
               key={k}
               type="button"
               onClick={() => setFilter(k)}
@@ -246,11 +309,12 @@ function InboxList() {
             >
               {k === "unread" ? "Non lus" : k === "all" ? "Tous" : "Archivés"}
               <span className="ml-1.5 text-muted-foreground">{counts[k]}</span>
-            </button>
+            </Button>
           ))}
         </div>
-        <div className="flex items-center gap-2">
-        <Button size="sm" variant="outline" disabled={polling} onClick={poll} className="mr-2">
+        <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={newMessage}><PenLine className="h-4 w-4 mr-1" /> Nouvel email</Button>
+        <Button size="sm" variant="outline" disabled={polling} onClick={() => void poll()} className="mr-2">
           <RefreshCw className={`h-4 w-4 mr-1 ${polling ? "animate-spin" : ""}`} /> {polling ? "Relève…" : "Relever IMAP"}
         </Button>
         <Dialog open={open} onOpenChange={setOpen}>
@@ -275,6 +339,12 @@ function InboxList() {
         </div>
       </div>
 
+      <div className="max-w-sm"><Label htmlFor="project-filter">Projet</Label>
+        <select id="project-filter" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
+          <option value="">Tous les projets</option>
+          {links.projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+        </select>
+      </div>
       {visible.length === 0 ? (
         <div className="p-12 text-center border border-dashed rounded-lg">
           <Mail className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
@@ -293,10 +363,11 @@ function InboxList() {
             <Card key={m.id} className={`cursor-pointer transition-colors ${!m.is_read ? "border-accent/50" : ""}`} onClick={() => openMail(m)}>
               <CardContent className="p-4 flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
                     {!m.is_read ? <Mail className="h-4 w-4 text-accent" /> : <MailOpen className="h-4 w-4 text-muted-foreground" />}
                     <span className={`text-sm ${!m.is_read ? "font-semibold" : ""}`}>{m.from_name || m.from_email}</span>
                     {m.client && <Badge variant="secondary" className="text-xs">{m.client.name}</Badge>}
+                    {m.project && <Badge variant="outline" className="text-xs">{m.project.title}</Badge>}
                     {m.is_archived && <Badge variant="outline" className="text-[10px]">Archivé</Badge>}
                   </div>
                   <div className="text-sm truncate">{m.subject || "(sans sujet)"}</div>
@@ -333,22 +404,42 @@ function InboxList() {
       )}
 
       <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-        <DialogContent className="max-w-2xl w-[calc(100vw-1.5rem)] max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+        <DialogContent className="sm:max-w-4xl w-[calc(100vw-1.5rem)] min-w-0 max-h-[92dvh] overflow-y-auto overflow-x-hidden p-4 sm:p-6 [&>div]:min-w-0">
           {selected && (
             <>
               <DialogHeader>
-                <DialogTitle className="font-serif text-xl sm:text-2xl break-words pr-6">{selected.subject || "(sans sujet)"}</DialogTitle>
+                <DialogTitle className="font-serif text-xl sm:text-2xl break-words pr-6">{selected.composing ? "Nouvel email" : selected.subject || "(sans sujet)"}</DialogTitle>
               </DialogHeader>
-              <div className="space-y-3">
-                <div className="text-sm text-muted-foreground break-words">
+              <div className="space-y-3 min-w-0">
+                {selected.composing ? <div className="grid gap-3">
+                  <div><Label htmlFor="mail-to">Destinataire</Label><Input id="mail-to" type="email" value={selected.from_email} onChange={(e) => setSelected({ ...selected, from_email: e.target.value })} /></div>
+                  <div><Label htmlFor="mail-subject">Objet</Label><Input id="mail-subject" value={selected.subject} onChange={(e) => setSelected({ ...selected, subject: e.target.value })} /></div>
+                </div> : <div className="text-sm text-muted-foreground break-words">
                   De <span className="text-foreground">{selected.from_name || selected.from_email}</span> · {new Date(selected.received_at).toLocaleString("fr-FR")}
+                </div>}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div><Label htmlFor="mail-client">Client</Label>
+                    <select id="mail-client" value={selected.client_id || ""} onChange={(e) => void linkMail(e.target.value || null, null)} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
+                      <option value="">Sans client</option>{links.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  <div><Label htmlFor="mail-project">Projet</Label>
+                    <select id="mail-project" value={selected.project_id || ""} onChange={(e) => {
+                      const project = links.projects.find((p) => p.id === e.target.value);
+                      void linkMail(project?.client_id || selected.client_id || null, e.target.value || null);
+                    }} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
+                      <option value="">Sans projet</option>{links.projects.filter((p) => !selected.client_id || p.client_id === selected.client_id).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                    </select>
+                  </div>
                 </div>
-                <div className="whitespace-pre-wrap break-words text-sm border-t border-border/60 pt-4 max-h-[40vh] overflow-y-auto">
-                  {selected.body_text || "(aucun contenu texte)"}
-                </div>
+                {!selected.composing && <details className="border-t border-border/60 pt-3">
+                  <summary className="cursor-pointer text-sm font-medium">Message reçu</summary>
+                  {selected.body_html ? <iframe title="Message reçu" sandbox="" referrerPolicy="no-referrer" srcDoc={selected.body_html} className="w-full h-56 mt-2 border-0 bg-background" /> :
+                  <div className="whitespace-pre-wrap break-words text-sm pt-3 max-h-56 overflow-y-auto">{selected.body_text || "(aucun contenu texte)"}</div>}
+                </details>}
                 <div className="border-t border-border/60 pt-4 space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <Label className="text-xs uppercase tracking-widest text-muted-foreground">Répondre</Label>
+                    <Label className="text-xs uppercase tracking-widest text-muted-foreground">{selected.composing ? "Message" : "Répondre"}</Label>
                     {templates.length > 0 && (
                       <select
                         onChange={(e) => { applyTemplate(e.target.value); e.currentTarget.value = ""; }}
@@ -395,29 +486,30 @@ function InboxList() {
                     </ul>
                   )}
                   <input
-                    ref={fileInputRef}
                     type="file"
                     multiple
-                    className="hidden"
+                    id="mail-attachments"
+                    className="sr-only"
+                    aria-label="Joindre des fichiers"
                     onChange={onPickFiles}
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" onClick={() => archive(selected.id)}>
+                    {!selected.composing && <Button variant="outline" size="sm" onClick={() => archive(selected.id)}>
                       <Archive className="h-4 w-4 mr-1" /> Archiver
-                    </Button>
+                    </Button>}
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => fileInputRef.current?.click()}
+                      asChild
                     >
-                      <Paperclip className="h-4 w-4 mr-1" /> Pièce jointe
+                      <label htmlFor="mail-attachments" className="cursor-pointer"><Paperclip className="h-4 w-4 mr-1" /> Joindre un fichier</label>
                     </Button>
                   </div>
                   <Button
                     size="sm"
-                    disabled={sending || !replyHtml.replace(/<[^>]+>/g, "").trim()}
+                    disabled={sending || !replyHtml.replace(/<[^>]+>/g, "").trim() || (selected.composing && (!selected.from_email || !selected.subject.trim()))}
                     onClick={sendReply}
                     className="bg-accent hover:bg-accent/90 text-accent-foreground"
                   >

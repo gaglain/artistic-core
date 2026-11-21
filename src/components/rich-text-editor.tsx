@@ -527,7 +527,7 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 160 }
 
   return (
     <div ref={rootRef} className="relative rounded-md border border-input bg-background">
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-border/60 px-1 py-1">
+      <div className="flex flex-wrap items-center gap-0.5 border-b border-border/60 px-1 py-1" onMouseDown={(e) => e.preventDefault()}>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("bold")} aria-label="Gras"><Bold className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("italic")} aria-label="Italique"><Italic className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="sm" className={btn} onClick={() => exec("underline")} aria-label="Souligné"><Underline className="h-4 w-4" /></Button>

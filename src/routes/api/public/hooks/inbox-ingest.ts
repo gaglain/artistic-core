@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { mailReceivedAt } from "@/lib/inbox-identity";
 
 type IngestEmail = {
   message_id?: string | null;
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/api/public/hooks/inbox-ingest")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+        const { storeIncomingMail } = await import("@/lib/inbox-store.server");
         let inserted = 0;
         let skipped = 0;
         const errors: string[] = [];
@@ -40,37 +42,21 @@ export const Route = createFileRoute("/api/public/hooks/inbox-ingest")({
             skipped++;
             continue;
           }
-          // Dedupe (subject + from + 30j)
-          const { data: existing, error: lookupError } = await supabaseAdmin
-            .from("inbound_emails")
-            .select("id")
-            .eq("subject", e.subject ?? "")
-            .eq("from_email", e.from_email)
-            .gte("received_at", new Date(Date.now() - 30 * 86400000).toISOString())
-            .limit(1);
-          if (lookupError) {
-            errors.push(`Recherche doublon: ${lookupError.message}`);
-            continue;
+          try {
+            const created = await storeIncomingMail(supabaseAdmin, {
+              message_id: e.message_id ?? null,
+              from_email: e.from_email,
+              from_name: e.from_name ?? null,
+              to_email: e.to_email ?? null,
+              subject: e.subject ?? null,
+              body_text: e.body_text ?? null,
+              body_html: e.body_html ?? null,
+              received_at: mailReceivedAt(e.received_at),
+            });
+            if (created) inserted++; else skipped++;
+          } catch (error) {
+            errors.push(error instanceof Error ? error.message : "Import impossible");
           }
-          if (existing && existing.length > 0) {
-            skipped++;
-            continue;
-          }
-
-          const { error } = await supabaseAdmin.from("inbound_emails").insert({
-            from_email: e.from_email,
-            from_name: e.from_name ?? null,
-            to_email: e.to_email ?? null,
-            subject: e.subject ?? null,
-            body_text: e.body_text ?? null,
-            body_html: e.body_html ?? null,
-            received_at: e.received_at ?? new Date().toISOString(),
-          });
-          if (error) {
-            errors.push(`Insertion ${e.from_email}: ${error.message}`);
-            continue;
-          }
-          inserted++;
         }
 
         if (errors.length > 0) {
