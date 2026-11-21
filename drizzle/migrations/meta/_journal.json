@@ -36,6 +36,13 @@
       "when": 1795264634476,
       "tag": "0004_inbox_synced_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795265746298,
+      "tag": "0005_preserve_messages_on_client_deletion",
+      "breakpoints": true
     }
   ]
 }

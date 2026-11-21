@@ -15,3 +15,4 @@
 - Direct site-assets storage reads are staff-scoped; intentionally public website image delivery remains a separate public interface.
 - Email deletion uses exact Message-ID matching and IMAP MOVE to Trash before recording a local tombstone; never expunge or erase originals permanently, and retain tombstones to prevent reimport.
 - Inbox client shortcuts reuse a linked or email-matched client and prefill creation otherwise; retain the created ID when linking fails so retries do not duplicate clients.
+- Client deletion uses one shared confirmation control in CRM and client details; messages use ON DELETE SET NULL to preserve exchanges alongside projects and invoices.

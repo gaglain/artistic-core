@@ -13,3 +13,8 @@
 - [x] Rendre la suppression directement accessible et visible sur chaque email.
 - [x] Ajouter la création préremplie ou l’ouverture de la fiche client depuis chaque email.
 - [x] Vérifier les raccourcis sur ordinateur et mobile.
+
+# Suppression des clients
+- [x] Ajouter la suppression avec confirmation depuis le CRM et la fiche client.
+- [x] Préserver les échanges et les documents liés.
+- [x] Vérifier l’annulation, la suppression et le retour au CRM sur des données temporaires.

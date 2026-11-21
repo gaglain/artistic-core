@@ -13,6 +13,7 @@ import { Plus, Trash2, Star, ArrowLeft } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { ClientDashboard, clientDashboardQuery } from "@/components/client-dashboard";
+import { DeleteClientButton } from "@/components/delete-client-button";
 
 const clientQuery = (id: string) =>
   queryOptions({
@@ -39,7 +40,12 @@ const recurrencesQuery = (id: string) =>
   });
 
 export const Route = createFileRoute("/_authenticated/clients/$id")({
-  head: () => ({ meta: [{ title: "Fiche client — Studio OS" }] }),
+  head: () => ({ meta: [{ title: "Fiche client — Studio OS" },
+    { name: "description", content: "Informations, contacts et suivi des projets et de la facturation d’un client." },
+    { property: "og:title", content: "Fiche client — Studio OS" },
+    { property: "og:description", content: "Retrouvez les informations et le suivi de votre client." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   loader: async ({ context, params }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(clientQuery(params.id)),
@@ -98,9 +104,10 @@ function ClientHeader({ id }: { id: string }) {
   return (
     <div>
       <p className="text-xs uppercase tracking-widest text-accent mb-1">Client</p>
-      <div className="flex items-center gap-3">
-        <h1 className="font-serif text-4xl">{c.name}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="font-serif text-4xl break-words min-w-0">{c.name}</h1>
         <Badge variant="secondary">{c.status}</Badge>
+        <DeleteClientButton client={c} returnToCrm />
       </div>
       {c.sector && <p className="text-sm text-muted-foreground mt-1">{c.sector}</p>}
     </div>

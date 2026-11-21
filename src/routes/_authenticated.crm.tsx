@@ -13,6 +13,7 @@ import { useState, Suspense } from "react";
 import { toast } from "sonner";
 import { QuickEditButton } from "@/components/quick-edit-dialog";
 import { BulkEditBar, SelectBox, useBulkSelection } from "@/components/bulk-edit-bar";
+import { DeleteClientButton } from "@/components/delete-client-button";
 
 const clientsQuery = queryOptions({
   queryKey: ["clients"],
@@ -43,7 +44,12 @@ const quotesQuery = queryOptions({
 });
 
 export const Route = createFileRoute("/_authenticated/crm")({
-  head: () => ({ meta: [{ title: "CRM — Studio OS" }] }),
+  head: () => ({ meta: [{ title: "CRM — Studio OS" },
+    { name: "description", content: "Gestion des clients, prospects et opportunités du studio." },
+    { property: "og:title", content: "CRM — Studio OS" },
+    { property: "og:description", content: "Suivez vos clients et opportunités commerciales." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   loader: async ({ context }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(clientsQuery),
@@ -147,10 +153,11 @@ function ClientsTab() {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {data.map((c: any) => (
-            <Link key={c.id} to="/clients/$id" params={{ id: c.id }} className="block">
+            <div key={c.id} className="relative min-w-0">
+            <Link to="/clients/$id" params={{ id: c.id }} className="block h-full">
               <Card className="h-full hover:border-accent/60 transition-colors">
                 <CardHeader>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2 pr-10">
                   <CardTitle className="font-serif text-xl">{c.name}</CardTitle>
                   <Badge variant="secondary">{c.status}</Badge>
                 </div>
@@ -161,6 +168,8 @@ function ClientsTab() {
                 </CardContent>
               </Card>
             </Link>
+            <div className="absolute top-4 right-4"><DeleteClientButton client={c} compact /></div>
+            </div>
           ))}
         </div>
       )}

@@ -1,0 +1,2 @@
+ALTER TABLE public.messages DROP CONSTRAINT messages_client_id_fkey;
+ALTER TABLE public.messages ADD CONSTRAINT messages_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE SET NULL;
