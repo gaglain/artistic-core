@@ -2,7 +2,7 @@
 import { recentMailSince } from "./inbox-identity";
 export interface RawMail { uid: number; source: Uint8Array }
 
-export async function fetchUnseenWorker(opts: {
+export async function connectImapWorker(opts: {
   host: string; port: number; user: string; pass: string; max?: number;
 }) {
   // @ts-ignore - runtime module available on Workers only
@@ -63,23 +63,9 @@ export async function fetchUnseenWorker(opts: {
     await readLine(); // greeting
     await cmd(`LOGIN ${q(opts.user)} ${q(opts.pass)}`);
     await cmd("SELECT INBOX");
-    const since = recentMailSince();
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const search = await cmd(`UID SEARCH SINCE ${since.getUTCDate()}-${months[since.getUTCMonth()]}-${since.getUTCFullYear()}`);
-    const uids = search
-      .flatMap((i) => (i.line.startsWith("* SEARCH") ? i.line.slice(8).trim().split(/\s+/) : []))
-      .filter(Boolean).map(Number).slice(-(opts.max ?? 100)).reverse();
-    const mails: RawMail[] = [];
-    for (const uid of uids) {
-      const res = await cmd(`UID FETCH ${uid} BODY.PEEK[]`);
-      const lit = res.find((r) => r.literal)?.literal;
-      if (lit) mails.push({ uid, source: lit });
-    }
     return {
-      mails,
-      markSeen: async (seen: number[]) => {
-        if (seen.length) await cmd(`UID STORE ${seen.join(",")} +FLAGS (\\Seen)`);
-      },
+      cmd,
+      quote: q,
       close: async () => {
         try { await cmd("LOGOUT"); } catch { /* ignore */ }
         try { await socket.close(); } catch { /* ignore */ }
@@ -88,5 +74,28 @@ export async function fetchUnseenWorker(opts: {
   } catch (e) {
     try { await socket.close(); } catch { /* ignore */ }
     throw e;
+  }
+}
+
+export async function fetchUnseenWorker(opts: {
+  host: string; port: number; user: string; pass: string; max?: number;
+}) {
+  const session = await connectImapWorker(opts);
+  try {
+    const since = recentMailSince();
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const search = await session.cmd(`UID SEARCH SINCE ${since.getUTCDate()}-${months[since.getUTCMonth()]}-${since.getUTCFullYear()}`);
+    const uids = search.flatMap((i) => i.line.startsWith("* SEARCH") ? i.line.slice(8).trim().split(/\s+/) : [])
+      .filter(Boolean).map(Number).slice(-(opts.max ?? 100)).reverse();
+    const mails: RawMail[] = [];
+    for (const uid of uids) {
+      const res = await session.cmd(`UID FETCH ${uid} BODY.PEEK[]`);
+      const literal = res.find((r) => r.literal)?.literal;
+      if (literal) mails.push({ uid, source: literal });
+    }
+    return { mails, close: session.close };
+  } catch (error) {
+    await session.close();
+    throw error;
   }
 }

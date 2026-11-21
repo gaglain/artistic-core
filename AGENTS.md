@@ -13,3 +13,4 @@
 - Incoming-email CRM linkage runs in a database trigger shared by IMAP, manual entry and webhook ingestion, so prospect creation is atomic and consistent.
 - Site content blocks require explicit publication for visitor reads; the existing CMS save action publishes blocks to preserve its publish-on-save behavior.
 - Direct site-assets storage reads are staff-scoped; intentionally public website image delivery remains a separate public interface.
+- Email deletion uses exact Message-ID matching and IMAP MOVE to Trash before recording a local tombstone; never expunge or erase originals permanently, and retain tombstones to prevent reimport.

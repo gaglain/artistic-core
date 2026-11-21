@@ -8,11 +8,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Mail, Archive, MailOpen, RefreshCw, Paperclip, X, PenLine } from "lucide-react";
+import { Plus, Mail, Archive, MailOpen, RefreshCw, Paperclip, X, PenLine, Trash2 } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { sendMailboxEmail, replyInboundEmail } from "@/lib/mail.functions";
+import { sendMailboxEmail, replyInboundEmail, deleteInboundEmail } from "@/lib/mail.functions";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { RichTextEditor } from "@/components/rich-text-editor";
 
 type Attachment = { filename: string; contentBase64: string; contentType: string; size: number };
@@ -37,6 +38,7 @@ const inboxQuery = queryOptions({
     const { data, error } = await supabase
       .from("inbound_emails")
       .select("*, client:clients(name), project:projects(title)")
+      .is("deleted_at", null)
       .order("received_at", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];
@@ -99,6 +101,26 @@ function InboxList() {
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; body_html: string; category: string | null }>>([]);
   const doCompose = useServerFn(sendMailboxEmail);
   const doReply = useServerFn(replyInboundEmail);
+  const doDelete = useServerFn(deleteInboundEmail);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; subject: string | null } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function confirmDelete() {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await doDelete({ data: { inboundId: deleteTarget.id } });
+      setDeleteTarget(null);
+      setSelected(null);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["inbound-emails"] }),
+        qc.invalidateQueries({ queryKey: ["inbox-recent"] }),
+      ]);
+      toast.success("Email déplacé dans la corbeille de votre boîte principale.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Suppression impossible. L’email a été conservé.");
+    } finally { setDeleting(false); }
+  }
 
   useEffect(() => {
     if (!selected) return;
@@ -376,6 +398,9 @@ function InboxList() {
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <div className="text-xs text-muted-foreground">{new Date(m.received_at).toLocaleDateString("fr-FR")}</div>
                   <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" title="Supprimer et synchroniser" aria-label={`Supprimer ${m.subject || "cet email"}`} onClick={(e) => { e.stopPropagation(); setDeleteTarget(m); }}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); toggleRead(m); }}
@@ -499,6 +524,9 @@ function InboxList() {
                     {!selected.composing && <Button variant="outline" size="sm" onClick={() => archive(selected.id)}>
                       <Archive className="h-4 w-4 mr-1" /> Archiver
                     </Button>}
+                    {!selected.composing && <Button variant="outline" size="sm" className="text-destructive" onClick={() => setDeleteTarget(selected)}>
+                      <Trash2 className="h-4 w-4 mr-1" /> Supprimer
+                    </Button>}
                     <Button
                       variant="outline"
                       size="sm"
@@ -521,6 +549,22 @@ function InboxList() {
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null); }}>
+        <AlertDialogContent className="w-[calc(100vw-1.5rem)]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer cet email ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              « {deleteTarget?.subject || "Sans objet"} » sera déplacé dans la corbeille de votre boîte Infomaniak et retiré de l’app. Vous pourrez le retrouver dans la corbeille de votre messagerie principale.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Annuler</AlertDialogCancel>
+            <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
+              <Trash2 className="h-4 w-4 mr-1" /> {deleting ? "Synchronisation…" : "Déplacer dans la corbeille"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

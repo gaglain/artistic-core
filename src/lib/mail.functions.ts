@@ -48,6 +48,26 @@ async function assertStaff(context: any) {
   if (!rows || rows.length === 0) throw new Error("Réservé à l'équipe.");
 }
 
+export const deleteInboundEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ inboundId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
+    const { data: mail, error } = await context.supabase.from("inbound_emails")
+      .select("id, message_id, deleted_at").eq("id", data.inboundId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!mail) throw new Error("Email introuvable.");
+    if (mail.deleted_at) return { ok: true };
+    const { deletionMessageId } = await import("@/lib/mail-delete-rules");
+    const id = deletionMessageId(mail.message_id);
+    const { moveMailToTrash } = await import("@/lib/mail-delete.server");
+    await moveMailToTrash(id);
+    const { error: saveError } = await context.supabase.from("inbound_emails")
+      .update({ deleted_at: new Date().toISOString(), is_read: true }).eq("id", mail.id);
+    if (saveError) throw new Error("Email déplacé dans la corbeille principale, mais la mise à jour de l’app a échoué. Réessayez pour terminer la synchronisation.");
+    return { ok: true };
+  });
+
 // ─── Envoi facture / devis au client ────────────────────────────────────────
 export const sendInvoiceEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

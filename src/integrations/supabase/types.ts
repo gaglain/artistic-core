@@ -692,6 +692,7 @@ export type Database = {
           body_text: string | null
           client_id: string | null
           created_at: string
+          deleted_at: string | null
           from_email: string
           from_name: string | null
           id: string
@@ -709,6 +710,7 @@ export type Database = {
           body_text?: string | null
           client_id?: string | null
           created_at?: string
+          deleted_at?: string | null
           from_email: string
           from_name?: string | null
           id?: string
@@ -726,6 +728,7 @@ export type Database = {
           body_text?: string | null
           client_id?: string | null
           created_at?: string
+          deleted_at?: string | null
           from_email?: string
           from_name?: string | null
           id?: string

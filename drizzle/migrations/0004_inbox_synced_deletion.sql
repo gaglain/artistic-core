@@ -1,0 +1,2 @@
+ALTER TABLE public.inbound_emails ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+COMMENT ON COLUMN public.inbound_emails.deleted_at IS 'Set after moving the original message to the mailbox trash; retained to prevent reimport.';
