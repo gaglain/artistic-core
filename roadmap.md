@@ -8,3 +8,8 @@
 - [x] Déplacer un email dans la corbeille Infomaniak avec confirmation.
 - [x] Masquer les emails supprimés et empêcher leur réimportation.
 - [x] Vérifier le parcours sur un email de test, sans supprimer de véritable échange.
+
+# Raccourcis des emails
+- [x] Rendre la suppression directement accessible et visible sur chaque email.
+- [x] Ajouter la création préremplie ou l’ouverture de la fiche client depuis chaque email.
+- [x] Vérifier les raccourcis sur ordinateur et mobile.

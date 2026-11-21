@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Mail, Archive, MailOpen, RefreshCw, Paperclip, X, PenLine, Trash2 } from "lucide-react";
+import { Plus, Mail, Archive, MailOpen, RefreshCw, Paperclip, X, PenLine, Trash2, UserPlus, Contact } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -104,6 +104,53 @@ function InboxList() {
   const doDelete = useServerFn(deleteInboundEmail);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; subject: string | null } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [clientTarget, setClientTarget] = useState<{ id: string; from_name: string | null; from_email: string; createdClientId?: string } | null>(null);
+  const [creatingClient, setCreatingClient] = useState(false);
+
+  function linkedClientId(mail: { client_id: string | null; from_email: string }) {
+    return mail.client_id || links.clients.find((client) =>
+      client.primary_contact_email?.trim().toLowerCase() === mail.from_email.trim().toLowerCase(),
+    )?.id;
+  }
+
+  async function createClientFromMail(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!clientTarget || creatingClient) return;
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("name") || "").trim();
+    const email = String(form.get("email") || "").trim().toLowerCase();
+    if (!name || !email) return;
+    setCreatingClient(true);
+    try {
+      let clientId = clientTarget.createdClientId;
+      if (!clientId) {
+        const { data: existing, error: lookupError } = await supabase.from("clients")
+          .select("id").ilike("primary_contact_email", email).limit(1);
+        if (lookupError) throw lookupError;
+        clientId = existing?.[0]?.id;
+      }
+      if (!clientId) {
+        const { data: client, error } = await supabase.from("clients").insert({
+          name, primary_contact_email: email, status: "prospect",
+          sector: String(form.get("sector") || "").trim() || null,
+        }).select("id").single();
+        if (error) throw error;
+        clientId = client.id;
+        setClientTarget((current) => current ? { ...current, createdClientId: client.id } : null);
+      }
+      const { error } = await supabase.from("inbound_emails").update({ client_id: clientId }).eq("id", clientTarget.id);
+      if (error) throw error;
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["inbound-emails"] }),
+        qc.invalidateQueries({ queryKey: ["mail-links"] }),
+        qc.invalidateQueries({ queryKey: ["clients"] }),
+      ]);
+      setClientTarget(null);
+      toast.success("Fiche client liée à cet email.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Impossible de créer ou lier la fiche client.");
+    } finally { setCreatingClient(false); }
+  }
 
   async function confirmDelete() {
     if (!deleteTarget || deleting) return;
@@ -380,14 +427,14 @@ function InboxList() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 min-w-0 gap-2">
           {visible.map((m: any) => (
-            <Card key={m.id} className={`cursor-pointer transition-colors ${!m.is_read ? "border-accent/50" : ""}`} onClick={() => openMail(m)}>
-              <CardContent className="p-4 flex items-start justify-between gap-4">
+            <Card key={m.id} className={`min-w-0 cursor-pointer transition-colors ${!m.is_read ? "border-accent/50" : ""}`} onClick={() => openMail(m)}>
+              <CardContent className="p-4 flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     {!m.is_read ? <Mail className="h-4 w-4 text-accent" /> : <MailOpen className="h-4 w-4 text-muted-foreground" />}
-                    <span className={`text-sm ${!m.is_read ? "font-semibold" : ""}`}>{m.from_name || m.from_email}</span>
+                    <span className={`text-sm break-all ${!m.is_read ? "font-semibold" : ""}`}>{m.from_name || m.from_email}</span>
                     {m.client && <Badge variant="secondary" className="text-xs">{m.client.name}</Badge>}
                     {m.project && <Badge variant="outline" className="text-xs">{m.project.title}</Badge>}
                     {m.is_archived && <Badge variant="outline" className="text-[10px]">Archivé</Badge>}
@@ -395,19 +442,30 @@ function InboxList() {
                   <div className="text-sm truncate">{m.subject || "(sans sujet)"}</div>
                   <div className="text-xs text-muted-foreground truncate">{m.body_text?.slice(0, 100)}</div>
                 </div>
-                <div className="flex flex-col items-end gap-1 shrink-0">
+                <div className="flex flex-wrap sm:flex-col items-center sm:items-end justify-between gap-2 min-w-0 sm:shrink-0">
                   <div className="text-xs text-muted-foreground">{new Date(m.received_at).toLocaleDateString("fr-FR")}</div>
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" title="Supprimer et synchroniser" aria-label={`Supprimer ${m.subject || "cet email"}`} onClick={(e) => { e.stopPropagation(); setDeleteTarget(m); }}>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {linkedClientId(m) ? (
+                      <Button variant="outline" size="icon" className="h-9 w-9" asChild>
+                        <Link to="/clients/$id" params={{ id: linkedClientId(m) || "" }} title="Ouvrir la fiche client" aria-label={`Ouvrir la fiche client de ${m.from_name || m.from_email}`} onClick={(e) => e.stopPropagation()}>
+                          <Contact className="h-4 w-4" />
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button variant="outline" size="icon" className="h-9 w-9" title="Créer une fiche client" aria-label={`Créer une fiche client pour ${m.from_name || m.from_email}`} onClick={(e) => { e.stopPropagation(); setClientTarget(m); }}>
+                        <UserPlus className="h-4 w-4" />
+                      </Button>
+                    )}
+                    <Button variant="outline" size="icon" className="h-9 w-9 text-destructive" title="Supprimer et synchroniser" aria-label={`Supprimer ${m.subject || "cet email"}`} onClick={(e) => { e.stopPropagation(); setDeleteTarget(m); }}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
                       onClick={(e) => { e.stopPropagation(); toggleRead(m); }}
                       className="text-[10px] text-muted-foreground hover:text-foreground"
                     >
                       {m.is_read ? "Marquer non lu" : "Marquer lu"}
-                    </button>
+                    </Button>
                     {m.is_archived && (
                       <>
                         <span className="text-muted-foreground">·</span>
@@ -547,6 +605,17 @@ function InboxList() {
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!clientTarget} onOpenChange={(open) => { if (!open && !creatingClient) setClientTarget(null); }}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md">
+          <DialogHeader><DialogTitle>Créer une fiche client</DialogTitle></DialogHeader>
+          {clientTarget && <form onSubmit={createClientFromMail} className="space-y-4">
+            <div><Label htmlFor="mail-client-name">Nom</Label><Input id="mail-client-name" name="name" defaultValue={clientTarget.from_name || clientTarget.from_email} required readOnly={creatingClient || !!clientTarget.createdClientId} /></div>
+            <div><Label htmlFor="mail-client-email">Email principal</Label><Input id="mail-client-email" name="email" type="email" defaultValue={clientTarget.from_email} required readOnly={creatingClient || !!clientTarget.createdClientId} /></div>
+            <div><Label htmlFor="mail-client-sector">Secteur</Label><Input id="mail-client-sector" name="sector" readOnly={creatingClient || !!clientTarget.createdClientId} /></div>
+            <Button type="submit" className="w-full" disabled={creatingClient}><UserPlus className="h-4 w-4 mr-2" />{creatingClient ? "Enregistrement…" : "Créer et lier à cet email"}</Button>
+          </form>}
         </DialogContent>
       </Dialog>
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null); }}>
