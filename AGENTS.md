@@ -11,3 +11,5 @@
 
 - Inbox imports use message identity rather than subject-only deduplication, so repeated replies are retained.
 - Incoming-email CRM linkage runs in a database trigger shared by IMAP, manual entry and webhook ingestion, so prospect creation is atomic and consistent.
+- Site content blocks require explicit publication for visitor reads; the existing CMS save action publishes blocks to preserve its publish-on-save behavior.
+- Direct site-assets storage reads are staff-scoped; intentionally public website image delivery remains a separate public interface.

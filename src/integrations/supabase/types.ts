@@ -458,6 +458,7 @@ export type Database = {
           block_key: string
           data: Json
           id: string
+          is_published: boolean
           page: string
           updated_at: string
         }
@@ -465,6 +466,7 @@ export type Database = {
           block_key: string
           data?: Json
           id?: string
+          is_published?: boolean
           page: string
           updated_at?: string
         }
@@ -472,6 +474,7 @@ export type Database = {
           block_key?: string
           data?: Json
           id?: string
+          is_published?: boolean
           page?: string
           updated_at?: string
         }

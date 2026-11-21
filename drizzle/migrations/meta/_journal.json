@@ -15,6 +15,20 @@
       "when": 1795263760247,
       "tag": "0001_inbox_identity_and_crm_linkage",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795264260377,
+      "tag": "0002_restrict_selected_site_read_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795264318358,
+      "tag": "0003_scope_selected_cms_staff_policies",
+      "breakpoints": true
     }
   ]
 }

@@ -425,7 +425,7 @@ async function loadBlock(page: string, key: string): Promise<any> {
 async function saveBlock(page: string, key: string, data: any) {
   const { error } = await (supabase as any)
     .from("content_blocks")
-    .upsert({ page, block_key: key, data, updated_at: new Date().toISOString() }, { onConflict: "page,block_key" });
+    .upsert({ page, block_key: key, data, is_published: true, updated_at: new Date().toISOString() }, { onConflict: "page,block_key" });
   if (error) throw error;
 }
 
