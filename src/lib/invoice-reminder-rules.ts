@@ -13,6 +13,15 @@ export type ReminderHistory = {
 
 const DAY = 86_400_000;
 
+export function settingsForInvoice(
+  creator: string | null,
+  settings: (ReminderSettings & { user_id: string })[],
+): ReminderSettings | null {
+  if (creator) return settings.find((row) => row.user_id === creator) ?? null;
+  // Legacy imports have no creator; only an unambiguous configuration is safe.
+  return settings.length === 1 ? settings[0] ?? null : null;
+}
+
 export function reminderIsDue(invoice: ReminderHistory, settings: ReminderSettings, now: Date) {
   if (!settings.reminders_enabled || !invoice.due_date || invoice.reminder_count >= settings.reminder_max_count) return false;
   const due = Date.parse(`${invoice.due_date}T00:00:00Z`);

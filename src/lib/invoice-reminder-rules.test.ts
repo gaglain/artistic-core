@@ -1,9 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reminderIsDue, sendAndRecordReminder, type ReminderHistory } from './invoice-reminder-rules';
+import { reminderIsDue, sendAndRecordReminder, settingsForInvoice, type ReminderHistory } from './invoice-reminder-rules';
 
 const settings = { reminders_enabled: true, reminder_first_delay_days: 7, reminder_interval_days: 15, reminder_max_count: 3 };
 const invoice: ReminderHistory = { due_date: '2026-11-13', reminder_count: 0, last_reminder_at: null };
+
+test('each invoice uses its author settings, not an arbitrary first configuration', () => {
+  const rows = [{ ...settings, user_id: 'other', reminder_interval_days: 1 }, { ...settings, user_id: 'owner' }];
+  const selected = settingsForInvoice('owner', rows);
+  assert.equal(selected?.reminder_interval_days, 15);
+  assert.equal(settingsForInvoice('missing', rows), null);
+  assert.equal(settingsForInvoice(null, rows), null);
+  assert.equal(settingsForInvoice(null, [rows[1] ?? rows[0] ?? { ...settings, user_id: 'owner' }])?.reminder_interval_days, 15);
+});
 
 test('first reminder waits seven full days after the due date', () => {
   assert.equal(reminderIsDue(invoice, settings, new Date('2026-11-19T23:59:59Z')), false);

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { sendAndRecordReminder } from "@/lib/invoice-reminder-rules";
+import { sendAndRecordReminder, settingsForInvoice } from "@/lib/invoice-reminder-rules";
 
 export const Route = createFileRoute("/api/public/hooks/invoice-reminders")({
   server: {
@@ -14,17 +14,15 @@ export const Route = createFileRoute("/api/public/hooks/invoice-reminders")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const today = new Date().toISOString().slice(0, 10);
 
-        const { data: cfg, error: configError } = await supabaseAdmin
+        const { data: settings, error: configError } = await supabaseAdmin
           .from("billing_settings")
-          .select("reminders_enabled, reminder_first_delay_days, reminder_interval_days, reminder_max_count")
-          .limit(1)
-          .maybeSingle();
+          .select("user_id, reminders_enabled, reminder_first_delay_days, reminder_interval_days, reminder_max_count");
         if (configError) return Response.json({ error: "Lecture des réglages impossible" }, { status: 500 });
-        if (!cfg || !cfg.reminders_enabled) return Response.json({ sent: 0, disabled: true });
+        if (!settings?.length) return Response.json({ sent: 0, disabled: true });
 
         const { data: overdue, error: invoiceError } = await supabaseAdmin
           .from("invoices")
-          .select("id, number, total, due_date, status, reminder_count, last_reminder_at, client:clients(name, primary_contact_email)")
+          .select("id, number, total, due_date, status, created_by, reminder_count, last_reminder_at, client:clients(name, primary_contact_email)")
           .in("status", ["sent", "viewed", "overdue", "pending"])
           .eq("kind", "invoice")
           .lt("due_date", today)
@@ -39,6 +37,8 @@ export const Route = createFileRoute("/api/public/hooks/invoice-reminders")({
 
         let sent = 0;
         for (const inv of overdue) {
+          const cfg = settingsForInvoice(inv.created_by, settings);
+          if (!cfg) continue;
           const to = inv.client?.primary_contact_email;
           if (!to) continue;
           const daysLate = Math.max(
@@ -62,9 +62,12 @@ export const Route = createFileRoute("/api/public/hooks/invoice-reminders")({
                 </div>
               `,
             }), async (history) => {
-              const { error } = await supabaseAdmin.from("invoices")
-                .update({ status: "overdue", ...history }).eq("id", inv.id);
+              const { data: recorded, error } = await supabaseAdmin.from("invoices")
+                .update({ status: "overdue", ...history }).eq("id", inv.id)
+                .eq("status", inv.status).eq("kind", "invoice")
+                .select("id").maybeSingle();
               if (error) throw error;
+              if (!recorded) throw new Error("La facture a changé pendant l’envoi ; son nouvel état est conservé.");
             });
             if (didSend) sent++;
           } catch (e) {

@@ -23,3 +23,5 @@
 - [x] Identifier pourquoi les relances partent deux jours de suite malgré les réglages enregistrés.
 - [x] Mémoriser chaque envoi et vérifier les délais de 7 jours, 15 jours et la limite de 3 relances.
 - [x] Rétablir l’historique des deux relances signalées pour éviter un nouvel envoi demain.
+- [x] Vérifier les réglages, l’édition, la duplication, les imports, les liens CRM/projets et les autres traitements.
+- [x] Respecter les réglages de l’auteur de chaque facture et protéger les factures réglées pendant l’envoi.
