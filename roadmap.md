@@ -18,3 +18,8 @@
 - [x] Ajouter la suppression avec confirmation depuis le CRM et la fiche client.
 - [x] Préserver les échanges et les documents liés.
 - [x] Vérifier l’annulation, la suppression et le retour au CRM sur des données temporaires.
+
+# Délais des relances
+- [x] Identifier pourquoi les relances partent deux jours de suite malgré les réglages enregistrés.
+- [x] Mémoriser chaque envoi et vérifier les délais de 7 jours, 15 jours et la limite de 3 relances.
+- [x] Rétablir l’historique des deux relances signalées pour éviter un nouvel envoi demain.
