@@ -1,4 +1,7 @@
 # Messagerie
+- [x] Regrouper les emails reçus et envoyés par conversation et afficher l’historique et les pièces jointes.
+- [x] Synchroniser les envois de l’app dans le dossier Envoyés Infomaniak et importer les envois externes.
+- [x] Vérifier les fils, pièces jointes et la copie Infomaniak sur un échange de test.
 - [x] Relever les messages récents, même déjà lus ailleurs, sans doublons.
 - [x] Rendre la réponse avec mise en forme et pièces jointes facilement accessible sur ordinateur et mobile.
 - [x] Relier les emails aux clients et projets, créer un prospect et une opportunité pour les expéditeurs inconnus.

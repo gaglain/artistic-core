@@ -54,14 +54,14 @@ export const deleteInboundEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertStaff(context);
     const { data: mail, error } = await context.supabase.from("inbound_emails")
-      .select("id, message_id, deleted_at").eq("id", data.inboundId).maybeSingle();
+      .select("id, message_id, deleted_at, mailbox_folder").eq("id", data.inboundId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!mail) throw new Error("Email introuvable.");
     if (mail.deleted_at) return { ok: true };
     const { deletionMessageId } = await import("@/lib/mail-delete-rules");
     const id = deletionMessageId(mail.message_id);
     const { moveMailToTrash } = await import("@/lib/mail-delete.server");
-    await moveMailToTrash(id);
+    await moveMailToTrash(id, mail.mailbox_folder);
     const { error: saveError } = await context.supabase.from("inbound_emails")
       .update({ deleted_at: new Date().toISOString(), is_read: true }).eq("id", mail.id);
     if (saveError) throw new Error("Email déplacé dans la corbeille principale, mais la mise à jour de l’app a échoué. Réessayez pour terminer la synchronisation.");
@@ -184,13 +184,12 @@ export const sendMailboxEmail = createServerFn({ method: "POST" })
       if (error || !project || (data.clientId && project.client_id !== data.clientId)) throw new Error("Projet invalide pour ce client.");
     }
     const { sendMail } = await import("@/lib/mailer.server");
-    await sendMail({ to: data.to, subject: data.subject, html: sanitizeHtml(data.message), attachments: data.attachments });
+    const result = await sendMail({ to: data.to, subject: data.subject, html: sanitizeHtml(data.message), attachments: data.attachments, clientId:data.clientId, projectId:data.projectId });
     const { error } = await context.supabase.from("messages").insert({
       body: `Email envoyé à ${data.to} — ${data.subject}\n${data.message.replace(/<[^>]+>/g, "")}`,
       client_id: data.clientId, project_id: data.projectId, sender_id: context.userId, kind: "email",
     });
-    if (error) return { ok: true, historySaved: false };
-    return { ok: true, historySaved: true };
+    return { ok: true, ...result };
   });
 
 // ─── Réponse depuis l'inbox ─────────────────────────────────────────────────
@@ -219,7 +218,7 @@ export const replyInboundEmail = createServerFn({ method: "POST" })
     await assertStaff(context);
     const { data: mail, error } = await context.supabase
       .from("inbound_emails")
-      .select("from_email, from_name, subject, body_text, client_id, project_id")
+      .select("from_email, from_name, to_email, direction, message_id, reference_ids, subject, body_text, client_id, project_id")
       .eq("id", data.inboundId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -237,8 +236,11 @@ export const replyInboundEmail = createServerFn({ method: "POST" })
       : `<div style="white-space:pre-wrap">${escapeHtml(data.message)}</div>`;
 
     const { sendMail } = await import("@/lib/mailer.server");
-    await sendMail({
-      to: mail.from_email,
+    const result = await sendMail({
+      to: mail.direction === "outbound" ? mail.to_email || mail.from_email : mail.from_email,
+      ...(mail.message_id?.startsWith("<") ? { inReplyTo: mail.message_id } : {}),
+      references: [...mail.reference_ids, ...(mail.message_id?.startsWith("<") ? [mail.message_id] : [])],
+      clientId: mail.client_id, projectId: mail.project_id,
       subject,
       replyTo: "laurent@gaglain.fr",
       attachments: data.attachments,
@@ -255,7 +257,7 @@ export const replyInboundEmail = createServerFn({ method: "POST" })
       body: `Réponse email à ${mail.from_email} — ${subject}\n${data.message.replace(/<[^>]+>/g, "")}`,
       client_id: mail.client_id, project_id: mail.project_id, sender_id: context.userId, kind: "email",
     });
-    return { ok: true };
+    return { ok: true, ...result };
   });
 
 function escapeHtml(s: string): string {

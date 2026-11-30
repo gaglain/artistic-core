@@ -1,6 +1,6 @@
 import { deletionMessageId, uniqueMessageUid } from './mail-delete-rules';
 
-export async function moveMailToTrash(messageId: string) {
+export async function moveMailToTrash(messageId: string, mailboxFolder = "INBOX") {
   const id = deletionMessageId(messageId);
   const host = process.env['INFOMANIAK_IMAP_HOST'];
   const port = Number(process.env['INFOMANIAK_IMAP_PORT'] ?? 993);
@@ -23,6 +23,7 @@ export async function moveMailToTrash(messageId: string) {
         const result = await session.cmd(`UID SEARCH HEADER Message-ID ${session.quote(id)}`);
         return uniqueMessageUid(result.flatMap((r) => r.line.startsWith('* SEARCH') ? r.line.slice(8).trim().split(/\s+/).filter(Boolean).map(Number) : []));
       };
+      await session.cmd(`SELECT ${session.quote(mailboxFolder || "INBOX")}`);
       const uid = await searchUid();
       if (uid !== null) {
         // MOVE affects only this message; never issue a mailbox-wide EXPUNGE.
@@ -42,7 +43,7 @@ export async function moveMailToTrash(messageId: string) {
       const folders = await client.list();
       const trash = folders.find((f) => f.specialUse === '\\Trash')?.path;
       if (!trash) throw new Error('Corbeille introuvable dans la boîte principale.');
-      await client.mailboxOpen('INBOX');
+      await client.mailboxOpen(mailboxFolder || 'INBOX');
       const uid = uniqueMessageUid((await client.search({ header: { 'Message-ID': id } }, { uid: true })) || []);
       if (uid !== null) {
         const moved = await client.messageMove(String(uid), trash, { uid: true });

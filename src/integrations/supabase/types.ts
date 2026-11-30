@@ -688,55 +688,76 @@ export type Database = {
       }
       inbound_emails: {
         Row: {
+          attachments: Json
           body_html: string | null
           body_text: string | null
           client_id: string | null
           created_at: string
           deleted_at: string | null
+          direction: string
           from_email: string
           from_name: string | null
           id: string
+          in_reply_to: string | null
           is_archived: boolean
           is_read: boolean
+          mailbox_folder: string
           message_id: string | null
           project_id: string | null
+          raw_storage_path: string | null
           received_at: string
+          reference_ids: string[]
+          sent_synced: boolean
           subject: string | null
           to_email: string | null
           updated_at: string
         }
         Insert: {
+          attachments?: Json
           body_html?: string | null
           body_text?: string | null
           client_id?: string | null
           created_at?: string
           deleted_at?: string | null
+          direction?: string
           from_email: string
           from_name?: string | null
           id?: string
+          in_reply_to?: string | null
           is_archived?: boolean
           is_read?: boolean
+          mailbox_folder?: string
           message_id?: string | null
           project_id?: string | null
+          raw_storage_path?: string | null
           received_at?: string
+          reference_ids?: string[]
+          sent_synced?: boolean
           subject?: string | null
           to_email?: string | null
           updated_at?: string
         }
         Update: {
+          attachments?: Json
           body_html?: string | null
           body_text?: string | null
           client_id?: string | null
           created_at?: string
           deleted_at?: string | null
+          direction?: string
           from_email?: string
           from_name?: string | null
           id?: string
+          in_reply_to?: string | null
           is_archived?: boolean
           is_read?: boolean
+          mailbox_folder?: string
           message_id?: string | null
           project_id?: string | null
+          raw_storage_path?: string | null
           received_at?: string
+          reference_ids?: string[]
+          sent_synced?: boolean
           subject?: string | null
           to_email?: string | null
           updated_at?: string

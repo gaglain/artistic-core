@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendMailboxEmail, replyInboundEmail, deleteInboundEmail } from "@/lib/mail.functions";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { MailThreadHistory } from "@/components/mail-thread-history";
+import { groupMailThreads, correspondent, mailAttachments } from "@/lib/mail-threads";
 import { RichTextEditor } from "@/components/rich-text-editor";
 
 type Attachment = { filename: string; contentBase64: string; contentType: string; size: number };
@@ -39,7 +41,7 @@ const inboxQuery = queryOptions({
       .from("inbound_emails")
       .select("*, client:clients(name), project:projects(title)")
       .is("deleted_at", null)
-      .order("received_at", { ascending: false });
+      .order("received_at", { ascending: false }).limit(1000);
     if (error) throw new Error(error.message);
     return data ?? [];
   },
@@ -97,7 +99,7 @@ function InboxList() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sending, setSending] = useState(false);
   const [polling, setPolling] = useState(false);
-  const [filter, setFilter] = useState<"unread" | "all" | "archived">("all");
+  const [filter, setFilter] = useState<"unread" | "all" | "sent" | "archived">("all");
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; body_html: string; category: string | null }>>([]);
   const doCompose = useServerFn(sendMailboxEmail);
   const doReply = useServerFn(replyInboundEmail);
@@ -107,9 +109,9 @@ function InboxList() {
   const [clientTarget, setClientTarget] = useState<{ id: string; from_name: string | null; from_email: string; createdClientId?: string } | null>(null);
   const [creatingClient, setCreatingClient] = useState(false);
 
-  function linkedClientId(mail: { client_id: string | null; from_email: string }) {
+  function linkedClientId(mail: { client_id: string | null; from_email: string; to_email?: string | null; direction?: string }) {
     return mail.client_id || links.clients.find((client) =>
-      client.primary_contact_email?.trim().toLowerCase() === mail.from_email.trim().toLowerCase(),
+      client.primary_contact_email?.trim().toLowerCase() === correspondent({ ...mail, direction:mail.direction ?? "inbound", to_email:mail.to_email ?? null }),
     )?.id;
   }
 
@@ -240,14 +242,15 @@ function InboxList() {
     if (!selected || !plain) return;
     setSending(true);
     try {
+      let result: {historySaved?:boolean;sentSynced?:boolean};
       const payload = {
         message: replyHtml, isHtml: true,
         attachments: attachments.map(({ filename, contentBase64, contentType }) => ({ filename, contentBase64, contentType })),
       };
       if (selected.composing) {
-        await doCompose({ data: { ...payload, to: selected.from_email, subject: selected.subject,
+        result = await doCompose({ data: { ...payload, to: selected.from_email, subject: selected.subject,
           clientId: selected.client_id || null, projectId: selected.project_id || null } });
-      } else await doReply({
+      } else result = await doReply({
         data: {
           inboundId: selected.id,
           message: replyHtml,
@@ -260,6 +263,9 @@ function InboxList() {
         },
       });
       toast.success(selected.composing ? "Email envoyé." : "Réponse envoyée.");
+      if(result.historySaved===false) toast.warning("Email envoyé, mais l’historique local n’a pas été enregistré. Relevez la boîte pour le retrouver.");
+      if(result.sentSynced===false) toast.warning("Email envoyé ; sa copie Infomaniak reste en attente. La prochaine relève réessaiera sans renvoyer l’email.");
+      await qc.invalidateQueries({queryKey:["inbound-emails"]});
       setReplyHtml("");
       setAttachments([]);
       setSelected(null);
@@ -333,40 +339,53 @@ function InboxList() {
     setReplyHtml(""); setAttachments([]);
     setSelected(m);
     if (!m.is_read) {
-      await (supabase as any).from("inbound_emails").update({ is_read: true }).eq("id", m.id);
+      await supabase.from("inbound_emails").update({ is_read: true }).in("id", (m.thread ?? [m]).map((item: any) => item.id));
       qc.invalidateQueries({ queryKey: ["inbound-emails"] });
     }
   }
   async function archive(id: string) {
-    await (supabase as any).from("inbound_emails").update({ is_archived: true }).eq("id", id);
+    await (supabase as any).from("inbound_emails").update({ is_archived: true }).in("id", (threads.find(thread=>thread.some(mail=>mail.id===id))??[]).map(mail=>mail.id));
     setSelected(null);
     qc.invalidateQueries({ queryKey: ["inbound-emails"] });
   }
 
   async function unarchive(id: string) {
-    await (supabase as any).from("inbound_emails").update({ is_archived: false }).eq("id", id);
+    await (supabase as any).from("inbound_emails").update({ is_archived: false }).in("id", (threads.find(thread=>thread.some(mail=>mail.id===id))??[]).map(mail=>mail.id));
     qc.invalidateQueries({ queryKey: ["inbound-emails"] });
   }
   async function toggleRead(m: any) {
-    await (supabase as any).from("inbound_emails").update({ is_read: !m.is_read }).eq("id", m.id);
+    await (supabase as any).from("inbound_emails").update({ is_read: !m.is_read }).in("id", (m.thread ?? [m]).map((mail: any)=>mail.id));
     qc.invalidateQueries({ queryKey: ["inbound-emails"] });
     qc.invalidateQueries({ queryKey: ["inbox-recent"] });
   }
 
-  const visible = data.filter((m: any) =>
-    (!projectFilter || m.project_id === projectFilter) && (filter === "archived" ? m.is_archived : !m.is_archived && (filter === "all" || !m.is_read)),
-  );
+  const threads = groupMailThreads(data);
+  const selectedThread = selected && !selected.composing ? threads.find(thread=>thread.some(mail=>mail.id===selected.id)) ?? [selected] : [];
+  const filteredThreads = threads.filter(thread=>!projectFilter || thread.some(mail=>mail.project_id===projectFilter));
+  const matches = (thread: typeof data, mode: typeof filter) => mode==='archived' ? thread.every(mail=>mail.is_archived)
+    : !thread.every(mail=>mail.is_archived) && (mode==='unread' ? thread.some(mail=>mail.direction!=='outbound' && !mail.is_read)
+      : mode==='sent' ? thread.some(mail=>mail.direction==='outbound') : true);
+  const visible = filteredThreads.filter(thread=>matches(thread,filter)).flatMap(thread=>{
+    const latest=thread.at(-1);
+    if(!latest) return [];
+    const linked=thread.find(mail=>mail.client_id);
+    const project=thread.find(mail=>mail.project_id);
+    return [{...latest,client_id:latest.client_id??linked?.client_id??null,client:latest.client??linked?.client,
+      project:latest.project??project?.project,project_id:latest.project_id??project?.project_id??null,
+      is_read:thread.every(mail=>mail.direction==='outbound'||mail.is_read),is_archived:thread.every(mail=>mail.is_archived),thread}];
+  });
   const counts = {
-    unread: data.filter((m: any) => !m.is_archived && !m.is_read).length,
-    all: data.filter((m: any) => !m.is_archived).length,
-    archived: data.filter((m: any) => m.is_archived).length,
+    unread:threads.filter(thread=>matches(thread,'unread')).length,
+    all:threads.filter(thread=>matches(thread,'all')).length,
+    sent:threads.filter(thread=>matches(thread,'sent')).length,
+    archived:threads.filter(thread=>matches(thread,'archived')).length,
   };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-md border border-border/60 bg-secondary/30 p-0.5 text-xs">
-          {(["unread", "all", "archived"] as const).map((k) => (
+          {(["unread", "all", "sent", "archived"] as const).map((k) => (
             <Button
               variant="ghost" size="sm"
               key={k}
@@ -376,7 +395,7 @@ function InboxList() {
                 filter === k ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {k === "unread" ? "Non lus" : k === "all" ? "Tous" : "Archivés"}
+              {k === "unread" ? "Non lus" : k === "all" ? "Tous" : k === "sent" ? "Envoyés" : "Archivés"}
               <span className="ml-1.5 text-muted-foreground">{counts[k]}</span>
             </Button>
           ))}
@@ -434,9 +453,11 @@ function InboxList() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     {!m.is_read ? <Mail className="h-4 w-4 text-accent" /> : <MailOpen className="h-4 w-4 text-muted-foreground" />}
-                    <span className={`text-sm break-all ${!m.is_read ? "font-semibold" : ""}`}>{m.from_name || m.from_email}</span>
+                    <span className={`text-sm break-all ${!m.is_read ? "font-semibold" : ""}`}>{m.direction === "outbound" ? `À ${m.to_email}` : m.from_name || m.from_email}</span>
                     {m.client && <Badge variant="secondary" className="text-xs">{m.client.name}</Badge>}
                     {m.project && <Badge variant="outline" className="text-xs">{m.project.title}</Badge>}
+                    {m.thread.length > 1 && <Badge variant="secondary" className="text-xs">{m.thread.length} messages</Badge>}
+                    {m.thread.some((mail: any)=>mailAttachments(mail.attachments).length>0) && <Paperclip className="size-3 text-muted-foreground"/>}
                     {m.is_archived && <Badge variant="outline" className="text-[10px]">Archivé</Badge>}
                   </div>
                   <div className="text-sm truncate">{m.subject || "(sans sujet)"}</div>
@@ -452,7 +473,7 @@ function InboxList() {
                         </Link>
                       </Button>
                     ) : (
-                      <Button variant="outline" size="icon" className="h-9 w-9" title="Créer une fiche client" aria-label={`Créer une fiche client pour ${m.from_name || m.from_email}`} onClick={(e) => { e.stopPropagation(); setClientTarget(m); }}>
+                      <Button variant="outline" size="icon" className="h-9 w-9" title="Créer une fiche client" aria-label={`Créer une fiche client pour ${m.from_name || m.from_email}`} onClick={(e) => { e.stopPropagation(); setClientTarget({...m, from_email:correspondent(m),from_name:m.direction==='outbound'?null:m.from_name}); }}>
                         <UserPlus className="h-4 w-4" />
                       </Button>
                     )}
@@ -498,7 +519,7 @@ function InboxList() {
                   <div><Label htmlFor="mail-to">Destinataire</Label><Input id="mail-to" type="email" value={selected.from_email} onChange={(e) => setSelected({ ...selected, from_email: e.target.value })} /></div>
                   <div><Label htmlFor="mail-subject">Objet</Label><Input id="mail-subject" value={selected.subject} onChange={(e) => setSelected({ ...selected, subject: e.target.value })} /></div>
                 </div> : <div className="text-sm text-muted-foreground break-words">
-                  De <span className="text-foreground">{selected.from_name || selected.from_email}</span> · {new Date(selected.received_at).toLocaleString("fr-FR")}
+                  {selected.direction === "outbound" ? "À" : "De"} <span className="text-foreground">{selected.direction === "outbound" ? selected.to_email : selected.from_name || selected.from_email}</span> · {new Date(selected.received_at).toLocaleString("fr-FR")}
                 </div>}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div><Label htmlFor="mail-client">Client</Label>
@@ -515,11 +536,7 @@ function InboxList() {
                     </select>
                   </div>
                 </div>
-                {!selected.composing && <details className="border-t border-border/60 pt-3">
-                  <summary className="cursor-pointer text-sm font-medium">Message reçu</summary>
-                  {selected.body_html ? <iframe title="Message reçu" sandbox="" referrerPolicy="no-referrer" srcDoc={selected.body_html} className="w-full h-56 mt-2 border-0 bg-background" /> :
-                  <div className="whitespace-pre-wrap break-words text-sm pt-3 max-h-56 overflow-y-auto">{selected.body_text || "(aucun contenu texte)"}</div>}
-                </details>}
+                {!selected.composing && <MailThreadHistory mails={selectedThread} onDelete={setDeleteTarget}/>}
                 <div className="border-t border-border/60 pt-4 space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <Label className="text-xs uppercase tracking-widest text-muted-foreground">{selected.composing ? "Message" : "Répondre"}</Label>

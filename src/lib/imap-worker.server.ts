@@ -3,7 +3,7 @@ import { recentMailSince } from "./inbox-identity";
 export interface RawMail { uid: number; source: Uint8Array }
 
 export async function connectImapWorker(opts: {
-  host: string; port: number; user: string; pass: string; max?: number;
+  host: string; port: number; user: string; pass: string; max?: number; folder?: string;
 }) {
   // @ts-ignore - runtime module available on Workers only
   const { connect } = await import(/* @vite-ignore */ "cloudflare:sockets");
@@ -62,10 +62,28 @@ export async function connectImapWorker(opts: {
   try {
     await readLine(); // greeting
     await cmd(`LOGIN ${q(opts.user)} ${q(opts.pass)}`);
-    await cmd("SELECT INBOX");
+    await cmd(`SELECT ${q(opts.folder ?? "INBOX")}`);
     return {
       cmd,
       quote: q,
+      append: async (folder: string, source: Uint8Array) => {
+        const tag = `A${++tagN}`;
+        await writer.write(enc.encode(`${tag} APPEND ${q(folder)} (\\Seen) {${source.byteLength}}\r\n`));
+        for (;;) {
+          const line = await readLine();
+          if (line.startsWith('+')) break;
+          if (line.startsWith(tag + ' ')) throw new Error(`IMAP APPEND refusé: ${line.slice(tag.length + 1)}`);
+        }
+        await writer.write(source);
+        await writer.write(enc.encode('\r\n'));
+        for (;;) {
+          const line = await readLine();
+          if (line.startsWith(tag + ' ')) {
+            if (!line.startsWith(`${tag} OK`)) throw new Error(`IMAP APPEND: ${line.slice(tag.length + 1)}`);
+            return;
+          }
+        }
+      },
       close: async () => {
         try { await cmd("LOGOUT"); } catch { /* ignore */ }
         try { await socket.close(); } catch { /* ignore */ }
@@ -78,7 +96,7 @@ export async function connectImapWorker(opts: {
 }
 
 export async function fetchUnseenWorker(opts: {
-  host: string; port: number; user: string; pass: string; max?: number;
+  host: string; port: number; user: string; pass: string; max?: number; folder?: string;
 }) {
   const session = await connectImapWorker(opts);
   try {

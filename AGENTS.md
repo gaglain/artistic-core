@@ -10,6 +10,9 @@
 <!-- LOVABLE:END -->
 
 - Inbox imports use message identity rather than subject-only deduplication, so repeated replies are retained.
+- Mail threads group normalized subjects per linked client (otherwise correspondent) and Message-ID references; received and sent messages remain separate rows so history and attachments are preserved.
+- All SMTP sends record a private MIME copy and append it to the discovered IMAP Sent folder; pending copies retry by Message-ID without resending through SMTP.
+- Mail attachment bytes stay in private resources storage and are exposed only through staff-authorized signed links.
 - Incoming-email CRM linkage runs in a database trigger shared by IMAP, manual entry and webhook ingestion, so prospect creation is atomic and consistent.
 - Site content blocks require explicit publication for visitor reads; the existing CMS save action publishes blocks to preserve its publish-on-save behavior.
 - Direct site-assets storage reads are staff-scoped; intentionally public website image delivery remains a separate public interface.

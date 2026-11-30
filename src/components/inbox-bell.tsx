@@ -15,6 +15,7 @@ export function InboxBell() {
         .from("inbound_emails")
         .select("id, subject, from_name, from_email, received_at, is_read, is_archived")
         .eq("is_archived", false)
+        .eq("direction", "inbound")
         .is("deleted_at", null)
         .order("received_at", { ascending: false })
         .limit(15);
