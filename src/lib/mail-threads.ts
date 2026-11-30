@@ -16,8 +16,11 @@ export function groupMailThreads<T extends ThreadMail>(mails: T[]): T[][] {
   const join = (a: number, b: number) => { parent[root(a)] = root(b); };
   const identities = new Map<string, number>();
   const subjects = new Map<string, number>();
+  const clientsByAddress = new Map<string, string>();
+  for(const mail of mails) if(mail.client_id) clientsByAddress.set(correspondent(mail),mail.client_id);
   mails.forEach((mail, i) => {
-    const peer = mail.client_id ? `client:${mail.client_id}` : correspondent(mail);
+    const clientId = mail.client_id ?? clientsByAddress.get(correspondent(mail));
+    const peer = clientId ? `client:${clientId}` : correspondent(mail);
     // Empty subjects never combine unrelated messages; references still connect replies.
     const subject = normalizedSubject(mail.subject);
     if (subject && subject !== '(sans sujet)') {
