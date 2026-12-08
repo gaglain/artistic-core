@@ -20,3 +20,4 @@
 - Inbox client shortcuts reuse a linked or email-matched client and prefill creation otherwise; retain the created ID when linking fails so retries do not duplicate clients.
 - Client deletion uses one shared confirmation control in CRM and client details; messages use ON DELETE SET NULL to preserve exchanges alongside projects and invoices.
 - Invoice reminders use shared tested eligibility rules, resolve settings by the invoice creator (legacy creatorless imports require a single configuration), and persist send history only while the invoice status is unchanged, so delays are respected without reopening settled invoices.
+- Push delivery for notifications is event-driven: an insert trigger on notifications calls the badge-sync hook, which claims rows via pushed_at before sending; code that pushes directly must set pushed_at on insert. Never add minute-level polling crons, since they keep the database awake.

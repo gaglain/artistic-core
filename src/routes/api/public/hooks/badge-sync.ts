@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 // Envoie les notifications in-app non encore poussées vers les appareils (FCM)
 // avec le nombre de non-lus → pastille rouge sur l'icône PWA même app fermée.
-// Appelé par pg_cron toutes les minutes.
+// Appelé par un déclencheur à la création d'une notification (événementiel),
+// avec un balayage de secours horaire pour les envois manqués.
 export const Route = createFileRoute("/api/public/hooks/badge-sync")({
   server: {
     handlers: {
@@ -25,12 +26,28 @@ export const Route = createFileRoute("/api/public/hooks/badge-sync")({
         if (error) return Response.json({ error: error.message }, { status: 500 });
         if (!pending || pending.length === 0) return Response.json({ sent: 0, pending: 0 });
 
+        // Réserve les notifications avant l'envoi : deux appels simultanés
+        // (deux créations rapprochées) ne poussent jamais la même notification.
+        const { data: claimed, error: claimError } = await supabaseAdmin
+          .from("notifications")
+          .update({ pushed_at: new Date().toISOString() })
+          .in(
+            "id",
+            pending.map((n) => n.id),
+          )
+          .is("pushed_at", null)
+          .select("id");
+        if (claimError) return Response.json({ error: claimError.message }, { status: 500 });
+        const claimedIds = new Set((claimed ?? []).map((c) => c.id));
+
         const byUser = new Map<string, typeof pending>();
         for (const n of pending) {
+          if (!claimedIds.has(n.id)) continue;
           const list = byUser.get(n.user_id) ?? [];
           list.push(n);
           byUser.set(n.user_id, list);
         }
+        if (byUser.size === 0) return Response.json({ sent: 0, pending: 0 });
 
         const { sendPushToUsers } = await import("@/lib/fcm.server");
 
@@ -50,16 +67,9 @@ export const Route = createFileRoute("/api/public/hooks/badge-sync")({
           } catch (e) {
             console.error("badge-sync push failed", userId, e);
           }
-          await supabaseAdmin
-            .from("notifications")
-            .update({ pushed_at: new Date().toISOString() })
-            .in(
-              "id",
-              items.map((i) => i.id),
-            );
         }
 
-        return Response.json({ sent, pending: pending.length });
+        return Response.json({ sent, pending: claimedIds.size });
       },
     },
   },

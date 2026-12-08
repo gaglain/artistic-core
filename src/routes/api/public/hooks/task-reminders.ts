@@ -68,7 +68,15 @@ export const Route = createFileRoute("/api/public/hooks/task-reminders")({
           const body = `À rendre le ${dueLabel}`;
 
           await supabaseAdmin.from("notifications").insert(
-            recipients.map((uid) => ({ user_id: uid, title, body, link, kind })),
+            // pushed_at renseigné : le push part juste après, sans doublon du déclencheur.
+            recipients.map((uid) => ({
+              user_id: uid,
+              title,
+              body,
+              link,
+              kind,
+              pushed_at: new Date().toISOString(),
+            })),
           );
           already.add(`${kind}|${link}`);
 

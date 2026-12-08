@@ -92,6 +92,8 @@ export const notifyValidation = createServerFn({ method: "POST" })
       body: data.body ?? null,
       link: data.link ?? null,
       kind: "validation",
+      // Le push part juste après : évite un doublon du déclencheur.
+      pushed_at: new Date().toISOString(),
     }));
     await supabaseAdmin.from("notifications").insert(rows);
 

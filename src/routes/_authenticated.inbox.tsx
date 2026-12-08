@@ -194,8 +194,22 @@ function InboxList() {
 
   useEffect(() => {
     void poll(true);
-    const interval = window.setInterval(() => void poll(true), 120000);
-    return () => window.clearInterval(interval);
+    // Relève uniquement quand l'onglet est visible ; rattrapage au retour.
+    let lastPoll = Date.now();
+    const tick = () => {
+      if (document.hidden) return;
+      lastPoll = Date.now();
+      void poll(true);
+    };
+    const interval = window.setInterval(tick, 120000);
+    const onVisible = () => {
+      if (!document.hidden && Date.now() - lastPoll >= 120000) tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   async function poll(quiet = false) {
