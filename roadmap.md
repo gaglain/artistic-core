@@ -28,3 +28,6 @@
 - [x] Rétablir l’historique des deux relances signalées pour éviter un nouvel envoi demain.
 - [x] Vérifier les réglages, l’édition, la duplication, les imports, les liens CRM/projets et les autres traitements.
 - [x] Respecter les réglages de l’auteur de chaque facture et protéger les factures réglées pendant l’envoi.
+
+# Fréquence Google Agenda
+- [x] Passer la synchronisation existante à toutes les 30 minutes : seul le rythme a été modifié, le traitement et sa protection sont conservés ; test en base réussi.
