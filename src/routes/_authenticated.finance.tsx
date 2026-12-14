@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { InvoicePdfAttachment } from "@/components/invoice-pdf-attachment";
+import { DeleteInvoiceButton } from "@/components/delete-invoice-button";
 import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -922,6 +923,7 @@ function InvoicesTab() {
                     <Button size="sm" variant="ghost" onClick={() => setEditing(i)} title="Détails"><FileText className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => exportPdf(i)} title="Exporter en PDF"><Printer className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => duplicate(i)} title="Dupliquer"><Copy className="h-4 w-4" /></Button>
+                    <DeleteInvoiceButton invoice={i} compact />
                     <Button size="sm" variant="ghost" disabled={busy === i.id || !i.client_id} onClick={() => sendToClient(i.id)}>Envoyer</Button>
                     {i.kind === "quote" && i.status === "accepted" && (
                       <Button size="sm" variant="ghost" disabled={busy === i.id} onClick={() => convertToInvoice(i)} title="Convertir en facture">
@@ -1482,9 +1484,13 @@ function InvoiceEditor({
               </p>
             )}
 
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={onClose}>Annuler</Button>
-              {!isNew && (
+            <div className="flex flex-wrap justify-between gap-2">
+              <div>
+                {!isNew && <DeleteInvoiceButton invoice={invoice} onDeleted={onSaved} />}
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="ghost" onClick={onClose}>Annuler</Button>
+                {!isNew && (
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -1521,9 +1527,10 @@ function InvoiceEditor({
                   <Printer className="h-4 w-4 mr-1" /> Aperçu PDF
                 </Button>
               )}
-              <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={saving} onClick={save}>
-                {saving ? "…" : isNew ? "Créer" : "Enregistrer"}
-              </Button>
+                <Button className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={saving} onClick={save}>
+                  {saving ? "…" : isNew ? "Créer" : "Enregistrer"}
+                </Button>
+              </div>
             </div>
           </div>
         )}
